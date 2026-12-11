@@ -6,7 +6,7 @@
 <title>Sudoku Avanzado</title>
 <style>
   :root{
-    --bg:#101418; --panel:#1a2129; --cell:#222b36; --cell-alt:#1e2631;
+    --bg:#101418; --panel:#1a2129; --cell:#222b36;
     --line:#3a4656; --line-strong:#7d8ea3; --text:#e8eef5; --muted:#93a3b5;
     --accent:#f5b301; --accent-soft:rgba(245,179,1,.16); --same:rgba(245,179,1,.30);
     --given:#e8eef5; --user:#ffd34d; --error:#ff5d5d; --error-bg:rgba(255,93,93,.18);
@@ -19,7 +19,15 @@
   }
   h1{margin:4px 0 2px; font-size:26px; letter-spacing:.5px;}
   h1 .nivel{color:var(--accent);}
-  .sub{color:var(--muted); font-size:13px; margin-bottom:14px;}
+  .sub{color:var(--muted); font-size:13px; margin-bottom:12px; text-align:center;}
+  .jugador{
+    width:min(92vw,450px); display:flex; align-items:center; gap:8px; margin-bottom:10px;
+    color:var(--muted); font-size:14px;
+  }
+  .jugador input{
+    flex:1; background:var(--panel); border:1px solid var(--line); border-radius:8px;
+    color:var(--text); padding:8px 10px; font-size:15px; font-weight:600;
+  }
   .barra{
     width:min(92vw,450px); display:flex; justify-content:space-between; align-items:center;
     background:var(--panel); border:1px solid var(--line); border-radius:12px;
@@ -56,19 +64,14 @@
   }
   .notas span{display:flex; align-items:center; justify-content:center;}
   .celda.seleccionada .notas{color:#444;}
-  .controles{
-    width:min(92vw,450px); display:flex; gap:8px; margin:14px 0 10px;
-  }
+  .controles{width:min(92vw,450px); display:flex; gap:8px; margin:14px 0 10px;}
   .controles button{
     flex:1; padding:11px 4px; font-size:14px; font-weight:600; cursor:pointer;
-    background:var(--panel); color:var(--text); border:1px solid var(--line);
-    border-radius:10px;
+    background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:10px;
   }
   .controles button.activo{background:var(--accent); color:#141414; border-color:var(--accent);}
   .controles button:active{transform:scale(.97);}
-  #teclado{
-    width:min(92vw,450px); display:grid; grid-template-columns:repeat(9,1fr); gap:6px;
-  }
+  #teclado{width:min(92vw,450px); display:grid; grid-template-columns:repeat(9,1fr); gap:6px;}
   #teclado button{
     aspect-ratio:1/1.15; font-size:clamp(17px,5vw,23px); font-weight:700; cursor:pointer;
     background:var(--panel); color:var(--accent); border:1px solid var(--line); border-radius:10px;
@@ -79,16 +82,30 @@
   #teclado button .quedan{
     position:absolute; top:2px; right:5px; font-size:10px; color:var(--muted); font-weight:500;
   }
-  #mensaje{
-    min-height:24px; margin-top:14px; font-size:16px; font-weight:600; text-align:center;
-  }
+  #mensaje{min-height:24px; margin-top:14px; font-size:16px; font-weight:600; text-align:center;}
   #mensaje.gano{color:#4ade80;}
-  .pie{color:var(--muted); font-size:12px; margin-top:6px; text-align:center;}
+  #estadisticas{
+    width:min(92vw,450px); background:var(--panel); border:1px solid var(--line);
+    border-radius:12px; padding:14px 16px; margin-top:10px; display:none;
+  }
+  #estadisticas h2{margin:0 0 10px; font-size:17px;}
+  #estadisticas .fila{
+    display:flex; justify-content:space-between; padding:5px 0;
+    border-bottom:1px solid var(--line); font-size:14px;
+  }
+  #estadisticas .fila:last-child{border-bottom:none;}
+  #estadisticas .fila span{color:var(--muted);}
+  .pie{color:var(--muted); font-size:12px; margin-top:10px; text-align:center; max-width:450px;}
 </style>
 </head>
 <body>
   <h1>Sudoku <span class="nivel">Avanzado</span></h1>
-  <div class="sub">Tableros de nivel avanzado con solución única</div>
+  <div class="sub">Tableros de nivel avanzado con solución única.<br>Tu partida se guarda sola: si cierras y vuelves, sigues donde ibas.</div>
+
+  <div class="jugador">
+    <label for="nombre">Jugadora:</label>
+    <input id="nombre" type="text" maxlength="30" autocomplete="off">
+  </div>
 
   <div class="barra">
     <div><span class="etiqueta">Tiempo</span><b id="tiempo">00:00</b></div>
@@ -103,26 +120,30 @@
     <button id="btn-notas" type="button">Notas: no</button>
     <button id="btn-borrar" type="button">Borrar</button>
     <button id="btn-pista" type="button">Pista</button>
+    <button id="btn-stats" type="button">Progreso</button>
   </div>
 
   <div id="teclado"></div>
   <div id="mensaje"></div>
-  <div class="pie">Toca una celda y luego un número. También puedes usar tu teclado.</div>
+  <div id="estadisticas"></div>
+  <div class="pie">Toca una celda y luego un número. Tus partidas y errores se guardan para ver tu progreso y ayudarte a mejorar.</div>
 
 <script>
 "use strict";
-/* ---------- Generador de Sudoku avanzado (solución única) ---------- */
-const CLUES_OBJETIVO = 26; // nivel avanzado: pocas pistas iniciales
+/* ============ Configuración ============ */
+/* URL donde se envían las partidas terminadas para su análisis.
+   Vacía = las partidas solo se guardan en este navegador. */
+const CONFIG = { syncUrl: "" };
+const CLUES_OBJETIVO = 26; // nivel avanzado
 
+/* ============ Generador (solución única) ============ */
 function barajar(a){
   for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
   return a;
 }
 function esValido(t, pos, n){
   const f=Math.floor(pos/9), c=pos%9;
-  for(let i=0;i<9;i++){
-    if(t[f*9+i]===n || t[i*9+c]===n) return false;
-  }
+  for(let i=0;i<9;i++) if(t[f*9+i]===n || t[i*9+c]===n) return false;
   const bf=Math.floor(f/3)*3, bc=Math.floor(c/3)*3;
   for(let df=0;df<3;df++) for(let dc=0;dc<3;dc++)
     if(t[(bf+df)*9+(bc+dc)]===n) return false;
@@ -139,7 +160,6 @@ function generarSolucion(){
   })(0);
   return t;
 }
-/* Cuenta soluciones hasta `limite`, con heurística MRV para ir rápido. */
 function contarSoluciones(t, limite){
   let mejor=-1, mejores=null;
   for(let pos=0;pos<81;pos++){
@@ -176,10 +196,25 @@ function generarTablero(){
   return {puzzle, solucion, pistas};
 }
 
-/* ---------- Estado del juego ---------- */
+/* ============ Guardado local ============ */
+const K_ESTADO="sudoku_avanzado_estado";
+const K_HISTORIAL="sudoku_avanzado_historial";
+const K_COLA="sudoku_avanzado_cola_sync";
+const K_JUGADOR="sudoku_avanzado_jugador";
+
+function leerJSON(clave, defecto){
+  try{ const v=localStorage.getItem(clave); return v?JSON.parse(v):defecto; }
+  catch(e){ return defecto; }
+}
+function guardarJSON(clave, valor){
+  try{ localStorage.setItem(clave, JSON.stringify(valor)); }catch(e){}
+}
+
+/* ============ Estado del juego ============ */
 let puzzle, solucion, valores, fijas, notas;
 let seleccion=-1, modoNotas=false, errores=0, pistasUsadas=0;
 let segundos=0, temporizador=null, terminado=false;
+let movimientos=[], inicioISO=null;
 
 const elTablero=document.getElementById("tablero");
 const elTeclado=document.getElementById("teclado");
@@ -187,7 +222,15 @@ const elTiempo=document.getElementById("tiempo");
 const elErrores=document.getElementById("errores");
 const elPistas=document.getElementById("pistas");
 const elMensaje=document.getElementById("mensaje");
+const elStats=document.getElementById("estadisticas");
 const btnNotas=document.getElementById("btn-notas");
+const inputNombre=document.getElementById("nombre");
+
+inputNombre.value=localStorage.getItem(K_JUGADOR)||"Diana";
+inputNombre.addEventListener("change",()=>{
+  localStorage.setItem(K_JUGADOR, inputNombre.value.trim()||"Diana");
+});
+function jugador(){ return inputNombre.value.trim()||"Diana"; }
 
 const celdas=[];
 for(let i=0;i<81;i++){
@@ -211,17 +254,116 @@ for(let n=1;n<=9;n++){
 }
 
 function formatoTiempo(s){
-  const m=String(Math.floor(s/60)).padStart(2,"0");
-  const ss=String(s%60).padStart(2,"0");
-  return m+":"+ss;
+  return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
 }
 function arrancarReloj(){
   clearInterval(temporizador);
-  segundos=0; elTiempo.textContent="00:00";
-  temporizador=setInterval(()=>{ segundos++; elTiempo.textContent=formatoTiempo(segundos); },1000);
+  elTiempo.textContent=formatoTiempo(segundos);
+  temporizador=setInterval(()=>{
+    segundos++;
+    elTiempo.textContent=formatoTiempo(segundos);
+    if(segundos%10===0) guardarEstado();
+  },1000);
 }
 
+function guardarEstado(){
+  if(terminado) return;
+  guardarJSON(K_ESTADO,{
+    puzzle, solucion, valores, fijas,
+    notas: notas.map(s=>[...s]),
+    errores, pistasUsadas, segundos, movimientos, inicioISO
+  });
+}
+function restaurarEstado(){
+  const e=leerJSON(K_ESTADO,null);
+  if(!e || !Array.isArray(e.puzzle) || e.puzzle.length!==81) return false;
+  puzzle=e.puzzle; solucion=e.solucion; valores=e.valores; fijas=e.fijas;
+  notas=e.notas.map(a=>new Set(a));
+  errores=e.errores||0; pistasUsadas=e.pistasUsadas||0;
+  segundos=e.segundos||0; movimientos=e.movimientos||[];
+  inicioISO=e.inicioISO||new Date().toISOString();
+  terminado=false; seleccion=-1;
+  elErrores.textContent=errores; elPistas.textContent=pistasUsadas;
+  elMensaje.textContent="Partida restaurada, sigue donde ibas.";
+  elMensaje.className="";
+  arrancarReloj(); pintar();
+  return true;
+}
+
+/* ============ Registro y análisis de la partida ============ */
+function cajaDe(pos){ return Math.floor(Math.floor(pos/9)/3)*3 + Math.floor((pos%9)/3); }
+function hayConflictoVisible(pos, n){
+  const f=Math.floor(pos/9), c=pos%9;
+  for(let i=0;i<81;i++){
+    if(i===pos) continue;
+    const fi=Math.floor(i/9), ci=i%9;
+    if((fi===f||ci===c||cajaDe(i)===cajaDe(pos)) && valores[i]===n) return true;
+  }
+  return false;
+}
+function construirRegistro(completado){
+  const erroresPorNumero={}, erroresPorCaja={};
+  let conflictosVisibles=0, erroresLogicos=0, notasUsadas=0, borrados=0;
+  for(const m of movimientos){
+    if(m.tipo==="nota") notasUsadas++;
+    if(m.tipo==="borrar") borrados++;
+    if(m.tipo==="numero" && !m.correcto){
+      erroresPorNumero[m.valor]=(erroresPorNumero[m.valor]||0)+1;
+      const caja=cajaDe(m.pos);
+      erroresPorCaja[caja]=(erroresPorCaja[caja]||0)+1;
+      if(m.conflictoVisible) conflictosVisibles++; else erroresLogicos++;
+    }
+  }
+  const correctas=valores.filter((v,i)=>v===solucion[i]).length;
+  return {
+    jugador: jugador(),
+    inicio: inicioISO,
+    fin: new Date().toISOString(),
+    nivel: "avanzado",
+    pistasIniciales: puzzle.filter(v=>v!==0).length,
+    completado,
+    avancePct: Math.round(correctas/81*100),
+    duracionSeg: segundos,
+    errores, pistasUsadas, notasUsadas, borrados,
+    totalMovimientos: movimientos.length,
+    erroresPorNumero, erroresPorCaja,
+    conflictosVisibles, erroresLogicos,
+    tablero: puzzle.join(""),
+    movimientos
+  };
+}
+function registrarPartida(completado){
+  const registro=construirRegistro(completado);
+  const historial=leerJSON(K_HISTORIAL,[]);
+  historial.push(registro);
+  guardarJSON(K_HISTORIAL, historial);
+  const cola=leerJSON(K_COLA,[]);
+  cola.push(registro);
+  guardarJSON(K_COLA, cola);
+  sincronizar();
+}
+async function sincronizar(){
+  if(!CONFIG.syncUrl) return;
+  let cola=leerJSON(K_COLA,[]);
+  while(cola.length){
+    try{
+      const r=await fetch(CONFIG.syncUrl,{
+        method:"POST",
+        headers:{"Content-Type":"text/plain;charset=utf-8"},
+        body:JSON.stringify(cola[0])
+      });
+      if(!r.ok) break;
+      cola.shift();
+      guardarJSON(K_COLA, cola);
+    }catch(e){ break; }
+  }
+}
+
+/* ============ Flujo del juego ============ */
 function nuevoJuego(){
+  if(!terminado && puzzle && movimientos.length>0){
+    registrarPartida(false); // la anterior queda como abandonada
+  }
   elMensaje.textContent="Generando tablero avanzado…";
   elMensaje.className="";
   setTimeout(()=>{
@@ -230,9 +372,11 @@ function nuevoJuego(){
     valores=puzzle.slice();
     fijas=puzzle.map(v=>v!==0);
     notas=Array.from({length:81},()=>new Set());
-    seleccion=-1; errores=0; pistasUsadas=0; terminado=false;
+    seleccion=-1; errores=0; pistasUsadas=0; segundos=0;
+    movimientos=[]; inicioISO=new Date().toISOString(); terminado=false;
     elErrores.textContent="0"; elPistas.textContent="0";
     elMensaje.textContent="";
+    guardarEstado();
     arrancarReloj();
     pintar();
   },30);
@@ -248,7 +392,7 @@ function pintar(){
     d.classList.toggle("seleccionada", i===seleccion);
     d.classList.toggle("relacionada",
       seleccion>=0 && i!==seleccion &&
-      (f===sf || c===sc || (Math.floor(f/3)===Math.floor(sf/3) && Math.floor(c/3)===Math.floor(sc/3))));
+      (f===sf || c===sc || cajaDe(i)===cajaDe(seleccion)));
     d.classList.toggle("mismo-numero",
       selVal!==0 && valores[i]===selVal && i!==seleccion);
     d.classList.toggle("error",
@@ -264,8 +408,7 @@ function pintar(){
     }
   }
   for(let n=1;n<=9;n++){
-    const puestos=valores.filter(v=>v===n).length;
-    const quedan=9-puestos;
+    const quedan=9-valores.filter(v=>v===n).length;
     teclas[n-1].classList.toggle("agotado", quedan<=0);
     teclas[n-1].querySelector(".quedan").textContent=quedan>0?quedan:"";
   }
@@ -275,6 +418,8 @@ function revisarVictoria(){
   for(let i=0;i<81;i++) if(valores[i]!==solucion[i]) return;
   terminado=true;
   clearInterval(temporizador);
+  localStorage.removeItem(K_ESTADO);
+  registrarPartida(true);
   elMensaje.textContent="¡Lo resolviste! Tiempo: "+formatoTiempo(segundos)+
     " · Errores: "+errores+" · Pistas: "+pistasUsadas;
   elMensaje.className="gano";
@@ -285,29 +430,83 @@ function ponerNumero(n){
   if(modoNotas){
     if(valores[seleccion]!==0) return;
     notas[seleccion].has(n)?notas[seleccion].delete(n):notas[seleccion].add(n);
-    pintar(); return;
+    movimientos.push({t:segundos,pos:seleccion,valor:n,tipo:"nota"});
+    guardarEstado(); pintar(); return;
   }
-  if(valores[seleccion]===n){ valores[seleccion]=0; pintar(); return; }
+  if(valores[seleccion]===n){
+    valores[seleccion]=0;
+    movimientos.push({t:segundos,pos:seleccion,valor:n,tipo:"borrar"});
+    guardarEstado(); pintar(); return;
+  }
+  const correcto=n===solucion[seleccion];
+  movimientos.push({
+    t:segundos, pos:seleccion, valor:n, tipo:"numero", correcto,
+    conflictoVisible: !correcto && hayConflictoVisible(seleccion,n)
+  });
   valores[seleccion]=n;
   notas[seleccion].clear();
-  if(n!==solucion[seleccion]){
+  if(!correcto){
     errores++; elErrores.textContent=errores;
   }else{
     const f=Math.floor(seleccion/9), c=seleccion%9;
     for(let i=0;i<81;i++){
       const fi=Math.floor(i/9), ci=i%9;
-      if(fi===f||ci===c||(Math.floor(fi/3)===Math.floor(f/3)&&Math.floor(ci/3)===Math.floor(c/3)))
-        notas[i].delete(n);
+      if(fi===f||ci===c||cajaDe(i)===cajaDe(seleccion)) notas[i].delete(n);
     }
   }
+  guardarEstado();
   pintar();
   revisarVictoria();
 }
 
+/* ============ Estadísticas ============ */
+function mostrarEstadisticas(){
+  const h=leerJSON(K_HISTORIAL,[]);
+  if(elStats.style.display==="block"){ elStats.style.display="none"; return; }
+  elStats.style.display="block";
+  if(!h.length){
+    elStats.innerHTML="<h2>Tu progreso</h2><div class='fila'><span>Partidas terminadas</span><b>0</b></div>"+
+      "<div class='fila'><span>Termina tu primera partida para ver tus estadísticas</span><b></b></div>";
+    return;
+  }
+  const completadas=h.filter(p=>p.completado);
+  const prom=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):0;
+  const porNumero={}, porCaja={};
+  let visibles=0, logicos=0;
+  for(const p of h){
+    for(const [n,c] of Object.entries(p.erroresPorNumero||{})) porNumero[n]=(porNumero[n]||0)+c;
+    for(const [n,c] of Object.entries(p.erroresPorCaja||{})) porCaja[n]=(porCaja[n]||0)+c;
+    visibles+=p.conflictosVisibles||0; logicos+=p.erroresLogicos||0;
+  }
+  const peor=obj=>{
+    const e=Object.entries(obj).sort((a,b)=>b[1]-a[1])[0];
+    return e?e[0]+" ("+e[1]+" errores)":"—";
+  };
+  const mejorTiempo=completadas.length?Math.min(...completadas.map(p=>p.duracionSeg)):null;
+  const filas=[
+    ["Partidas jugadas", h.length],
+    ["Completadas", completadas.length+" ("+Math.round(completadas.length/h.length*100)+"%)"],
+    ["Tiempo promedio (completadas)", completadas.length?formatoTiempo(prom(completadas.map(p=>p.duracionSeg))):"—"],
+    ["Mejor tiempo", mejorTiempo!==null?formatoTiempo(mejorTiempo):"—"],
+    ["Errores promedio por partida", prom(h.map(p=>p.errores))],
+    ["Pistas promedio por partida", prom(h.map(p=>p.pistasUsadas))],
+    ["Número con más errores", peor(porNumero)],
+    ["Caja con más errores", peor(porCaja)],
+    ["Errores por descuido (número repetido a la vista)", visibles],
+    ["Errores de lógica (sin conflicto visible)", logicos]
+  ];
+  elStats.innerHTML="<h2>Tu progreso</h2>"+
+    filas.map(([k,v])=>"<div class='fila'><span>"+k+"</span><b>"+v+"</b></div>").join("");
+}
+
+/* ============ Controles ============ */
 document.getElementById("btn-nuevo").addEventListener("click", nuevoJuego);
 document.getElementById("btn-borrar").addEventListener("click", ()=>{
   if(terminado || seleccion<0 || fijas[seleccion]) return;
-  valores[seleccion]=0; notas[seleccion].clear(); pintar();
+  if(valores[seleccion]!==0)
+    movimientos.push({t:segundos,pos:seleccion,valor:valores[seleccion],tipo:"borrar"});
+  valores[seleccion]=0; notas[seleccion].clear();
+  guardarEstado(); pintar();
 });
 btnNotas.addEventListener("click", ()=>{
   modoNotas=!modoNotas;
@@ -329,11 +528,15 @@ document.getElementById("btn-pista").addEventListener("click", ()=>{
   notas[pos].clear();
   seleccion=pos;
   pistasUsadas++; elPistas.textContent=pistasUsadas;
+  movimientos.push({t:segundos,pos,valor:solucion[pos],tipo:"pista"});
+  guardarEstado();
   pintar();
   revisarVictoria();
 });
+document.getElementById("btn-stats").addEventListener("click", mostrarEstadisticas);
 
 document.addEventListener("keydown", e=>{
+  if(e.target===inputNombre) return;
   if(e.key>="1" && e.key<="9") ponerNumero(Number(e.key));
   else if(e.key==="Backspace"||e.key==="Delete"||e.key==="0")
     document.getElementById("btn-borrar").click();
@@ -348,8 +551,12 @@ document.addEventListener("keydown", e=>{
     seleccion=f*9+c; pintar();
   }
 });
+window.addEventListener("beforeunload", guardarEstado);
+document.addEventListener("visibilitychange", ()=>{ if(document.hidden) guardarEstado(); });
 
-nuevoJuego();
+/* ============ Arranque ============ */
+sincronizar();
+if(!restaurarEstado()) nuevoJuego();
 </script>
 </body>
 </html>
