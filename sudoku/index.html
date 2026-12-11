@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Sudoku Avanzado</title>
+<style>
+  :root{
+    --bg:#101418; --panel:#1a2129; --cell:#222b36; --cell-alt:#1e2631;
+    --line:#3a4656; --line-strong:#7d8ea3; --text:#e8eef5; --muted:#93a3b5;
+    --accent:#f5b301; --accent-soft:rgba(245,179,1,.16); --same:rgba(245,179,1,.30);
+    --given:#e8eef5; --user:#ffd34d; --error:#ff5d5d; --error-bg:rgba(255,93,93,.18);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0; min-height:100vh; background:var(--bg); color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    display:flex; flex-direction:column; align-items:center; padding:16px 12px 28px;
+  }
+  h1{margin:4px 0 2px; font-size:26px; letter-spacing:.5px;}
+  h1 .nivel{color:var(--accent);}
+  .sub{color:var(--muted); font-size:13px; margin-bottom:14px;}
+  .barra{
+    width:min(92vw,450px); display:flex; justify-content:space-between; align-items:center;
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:10px 14px; margin-bottom:12px; font-size:15px;
+  }
+  .barra b{font-variant-numeric:tabular-nums;}
+  .barra .etiqueta{color:var(--muted); font-size:12px; display:block;}
+  #tablero{
+    width:min(92vw,450px); aspect-ratio:1/1; display:grid;
+    grid-template-columns:repeat(9,1fr); grid-template-rows:repeat(9,1fr);
+    background:var(--panel); border:2px solid var(--line-strong); border-radius:10px;
+    overflow:hidden; touch-action:manipulation;
+  }
+  .celda{
+    position:relative; display:flex; align-items:center; justify-content:center;
+    font-size:clamp(18px,5.6vw,27px); font-weight:600; cursor:pointer; user-select:none;
+    background:var(--cell); border-right:1px solid var(--line); border-bottom:1px solid var(--line);
+    color:var(--user);
+  }
+  .celda.fija{color:var(--given); font-weight:700; cursor:default;}
+  .celda:nth-child(3n){border-right:2px solid var(--line-strong);}
+  .celda:nth-child(9n){border-right:none;}
+  .celda.fila-borde{border-bottom:2px solid var(--line-strong);}
+  .celda.ultima-fila{border-bottom:none;}
+  .celda.relacionada{background:var(--accent-soft);}
+  .celda.mismo-numero{background:var(--same);}
+  .celda.seleccionada{background:var(--accent); color:#141414;}
+  .celda.error{color:var(--error); background:var(--error-bg);}
+  .celda.seleccionada.error{background:var(--error); color:#fff;}
+  .notas{
+    position:absolute; inset:2px; display:grid; grid-template-columns:repeat(3,1fr);
+    grid-template-rows:repeat(3,1fr); font-size:clamp(8px,2.2vw,11px); font-weight:500;
+    color:var(--muted); pointer-events:none;
+  }
+  .notas span{display:flex; align-items:center; justify-content:center;}
+  .celda.seleccionada .notas{color:#444;}
+  .controles{
+    width:min(92vw,450px); display:flex; gap:8px; margin:14px 0 10px;
+  }
+  .controles button{
+    flex:1; padding:11px 4px; font-size:14px; font-weight:600; cursor:pointer;
+    background:var(--panel); color:var(--text); border:1px solid var(--line);
+    border-radius:10px;
+  }
+  .controles button.activo{background:var(--accent); color:#141414; border-color:var(--accent);}
+  .controles button:active{transform:scale(.97);}
+  #teclado{
+    width:min(92vw,450px); display:grid; grid-template-columns:repeat(9,1fr); gap:6px;
+  }
+  #teclado button{
+    aspect-ratio:1/1.15; font-size:clamp(17px,5vw,23px); font-weight:700; cursor:pointer;
+    background:var(--panel); color:var(--accent); border:1px solid var(--line); border-radius:10px;
+    position:relative;
+  }
+  #teclado button:active{transform:scale(.95);}
+  #teclado button.agotado{opacity:.28;}
+  #teclado button .quedan{
+    position:absolute; top:2px; right:5px; font-size:10px; color:var(--muted); font-weight:500;
+  }
+  #mensaje{
+    min-height:24px; margin-top:14px; font-size:16px; font-weight:600; text-align:center;
+  }
+  #mensaje.gano{color:#4ade80;}
+  .pie{color:var(--muted); font-size:12px; margin-top:6px; text-align:center;}
+</style>
+</head>
+<body>
+  <h1>Sudoku <span class="nivel">Avanzado</span></h1>
+  <div class="sub">Tableros de nivel avanzado con solución única</div>
+
+  <div class="barra">
+    <div><span class="etiqueta">Tiempo</span><b id="tiempo">00:00</b></div>
+    <div><span class="etiqueta">Errores</span><b id="errores">0</b></div>
+    <div><span class="etiqueta">Pistas</span><b id="pistas">0</b></div>
+  </div>
+
+  <div id="tablero" aria-label="Tablero de Sudoku"></div>
+
+  <div class="controles">
+    <button id="btn-nuevo" type="button">Nuevo juego</button>
+    <button id="btn-notas" type="button">Notas: no</button>
+    <button id="btn-borrar" type="button">Borrar</button>
+    <button id="btn-pista" type="button">Pista</button>
+  </div>
+
+  <div id="teclado"></div>
+  <div id="mensaje"></div>
+  <div class="pie">Toca una celda y luego un número. También puedes usar tu teclado.</div>
+
+<script>
+"use strict";
+/* ---------- Generador de Sudoku avanzado (solución única) ---------- */
+const CLUES_OBJETIVO = 26; // nivel avanzado: pocas pistas iniciales
+
+function barajar(a){
+  for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+function esValido(t, pos, n){
+  const f=Math.floor(pos/9), c=pos%9;
+  for(let i=0;i<9;i++){
+    if(t[f*9+i]===n || t[i*9+c]===n) return false;
+  }
+  const bf=Math.floor(f/3)*3, bc=Math.floor(c/3)*3;
+  for(let df=0;df<3;df++) for(let dc=0;dc<3;dc++)
+    if(t[(bf+df)*9+(bc+dc)]===n) return false;
+  return true;
+}
+function generarSolucion(){
+  const t=new Array(81).fill(0);
+  (function llenar(pos){
+    if(pos===81) return true;
+    for(const n of barajar([1,2,3,4,5,6,7,8,9])){
+      if(esValido(t,pos,n)){ t[pos]=n; if(llenar(pos+1)) return true; t[pos]=0; }
+    }
+    return false;
+  })(0);
+  return t;
+}
+/* Cuenta soluciones hasta `limite`, con heurística MRV para ir rápido. */
+function contarSoluciones(t, limite){
+  let mejor=-1, mejores=null;
+  for(let pos=0;pos<81;pos++){
+    if(t[pos]!==0) continue;
+    const cands=[];
+    for(let n=1;n<=9;n++) if(esValido(t,pos,n)) cands.push(n);
+    if(cands.length===0) return 0;
+    if(mejores===null || cands.length<mejores.length){
+      mejor=pos; mejores=cands;
+      if(cands.length===1) break;
+    }
+  }
+  if(mejor===-1) return 1;
+  let total=0;
+  for(const n of mejores){
+    t[mejor]=n;
+    total+=contarSoluciones(t, limite-total);
+    t[mejor]=0;
+    if(total>=limite) break;
+  }
+  return total;
+}
+function generarTablero(){
+  const solucion=generarSolucion();
+  const puzzle=solucion.slice();
+  let pistas=81;
+  for(const pos of barajar([...Array(81).keys()])){
+    if(pistas<=CLUES_OBJETIVO) break;
+    const respaldo=puzzle[pos];
+    puzzle[pos]=0;
+    if(contarSoluciones(puzzle.slice(),2)!==1) puzzle[pos]=respaldo;
+    else pistas--;
+  }
+  return {puzzle, solucion, pistas};
+}
+
+/* ---------- Estado del juego ---------- */
+let puzzle, solucion, valores, fijas, notas;
+let seleccion=-1, modoNotas=false, errores=0, pistasUsadas=0;
+let segundos=0, temporizador=null, terminado=false;
+
+const elTablero=document.getElementById("tablero");
+const elTeclado=document.getElementById("teclado");
+const elTiempo=document.getElementById("tiempo");
+const elErrores=document.getElementById("errores");
+const elPistas=document.getElementById("pistas");
+const elMensaje=document.getElementById("mensaje");
+const btnNotas=document.getElementById("btn-notas");
+
+const celdas=[];
+for(let i=0;i<81;i++){
+  const d=document.createElement("div");
+  d.className="celda";
+  const f=Math.floor(i/9);
+  if(f===2||f===5) d.classList.add("fila-borde");
+  if(f===8) d.classList.add("ultima-fila");
+  d.addEventListener("click",()=>{ seleccion=i; pintar(); });
+  elTablero.appendChild(d);
+  celdas.push(d);
+}
+const teclas=[];
+for(let n=1;n<=9;n++){
+  const b=document.createElement("button");
+  b.type="button";
+  b.innerHTML=n+'<span class="quedan"></span>';
+  b.addEventListener("click",()=>ponerNumero(n));
+  elTeclado.appendChild(b);
+  teclas.push(b);
+}
+
+function formatoTiempo(s){
+  const m=String(Math.floor(s/60)).padStart(2,"0");
+  const ss=String(s%60).padStart(2,"0");
+  return m+":"+ss;
+}
+function arrancarReloj(){
+  clearInterval(temporizador);
+  segundos=0; elTiempo.textContent="00:00";
+  temporizador=setInterval(()=>{ segundos++; elTiempo.textContent=formatoTiempo(segundos); },1000);
+}
+
+function nuevoJuego(){
+  elMensaje.textContent="Generando tablero avanzado…";
+  elMensaje.className="";
+  setTimeout(()=>{
+    const g=generarTablero();
+    puzzle=g.puzzle; solucion=g.solucion;
+    valores=puzzle.slice();
+    fijas=puzzle.map(v=>v!==0);
+    notas=Array.from({length:81},()=>new Set());
+    seleccion=-1; errores=0; pistasUsadas=0; terminado=false;
+    elErrores.textContent="0"; elPistas.textContent="0";
+    elMensaje.textContent="";
+    arrancarReloj();
+    pintar();
+  },30);
+}
+
+function pintar(){
+  const selVal=seleccion>=0?valores[seleccion]:0;
+  const sf=seleccion>=0?Math.floor(seleccion/9):-1;
+  const sc=seleccion>=0?seleccion%9:-1;
+  for(let i=0;i<81;i++){
+    const d=celdas[i], f=Math.floor(i/9), c=i%9;
+    d.classList.toggle("fija", fijas[i]);
+    d.classList.toggle("seleccionada", i===seleccion);
+    d.classList.toggle("relacionada",
+      seleccion>=0 && i!==seleccion &&
+      (f===sf || c===sc || (Math.floor(f/3)===Math.floor(sf/3) && Math.floor(c/3)===Math.floor(sc/3))));
+    d.classList.toggle("mismo-numero",
+      selVal!==0 && valores[i]===selVal && i!==seleccion);
+    d.classList.toggle("error",
+      valores[i]!==0 && !fijas[i] && valores[i]!==solucion[i]);
+    if(valores[i]!==0){
+      d.textContent=valores[i];
+    }else if(notas[i].size){
+      let html='<div class="notas">';
+      for(let n=1;n<=9;n++) html+="<span>"+(notas[i].has(n)?n:"")+"</span>";
+      d.innerHTML=html+"</div>";
+    }else{
+      d.textContent="";
+    }
+  }
+  for(let n=1;n<=9;n++){
+    const puestos=valores.filter(v=>v===n).length;
+    const quedan=9-puestos;
+    teclas[n-1].classList.toggle("agotado", quedan<=0);
+    teclas[n-1].querySelector(".quedan").textContent=quedan>0?quedan:"";
+  }
+}
+
+function revisarVictoria(){
+  for(let i=0;i<81;i++) if(valores[i]!==solucion[i]) return;
+  terminado=true;
+  clearInterval(temporizador);
+  elMensaje.textContent="¡Lo resolviste! Tiempo: "+formatoTiempo(segundos)+
+    " · Errores: "+errores+" · Pistas: "+pistasUsadas;
+  elMensaje.className="gano";
+}
+
+function ponerNumero(n){
+  if(terminado || seleccion<0 || fijas[seleccion]) return;
+  if(modoNotas){
+    if(valores[seleccion]!==0) return;
+    notas[seleccion].has(n)?notas[seleccion].delete(n):notas[seleccion].add(n);
+    pintar(); return;
+  }
+  if(valores[seleccion]===n){ valores[seleccion]=0; pintar(); return; }
+  valores[seleccion]=n;
+  notas[seleccion].clear();
+  if(n!==solucion[seleccion]){
+    errores++; elErrores.textContent=errores;
+  }else{
+    const f=Math.floor(seleccion/9), c=seleccion%9;
+    for(let i=0;i<81;i++){
+      const fi=Math.floor(i/9), ci=i%9;
+      if(fi===f||ci===c||(Math.floor(fi/3)===Math.floor(f/3)&&Math.floor(ci/3)===Math.floor(c/3)))
+        notas[i].delete(n);
+    }
+  }
+  pintar();
+  revisarVictoria();
+}
+
+document.getElementById("btn-nuevo").addEventListener("click", nuevoJuego);
+document.getElementById("btn-borrar").addEventListener("click", ()=>{
+  if(terminado || seleccion<0 || fijas[seleccion]) return;
+  valores[seleccion]=0; notas[seleccion].clear(); pintar();
+});
+btnNotas.addEventListener("click", ()=>{
+  modoNotas=!modoNotas;
+  btnNotas.textContent="Notas: "+(modoNotas?"sí":"no");
+  btnNotas.classList.toggle("activo", modoNotas);
+});
+document.getElementById("btn-pista").addEventListener("click", ()=>{
+  if(terminado) return;
+  let pos=(seleccion>=0 && !fijas[seleccion] && valores[seleccion]!==solucion[seleccion])
+    ? seleccion : -1;
+  if(pos<0){
+    const vacias=[];
+    for(let i=0;i<81;i++) if(valores[i]!==solucion[i]) vacias.push(i);
+    if(!vacias.length) return;
+    pos=vacias[Math.floor(Math.random()*vacias.length)];
+  }
+  valores[pos]=solucion[pos];
+  fijas[pos]=true;
+  notas[pos].clear();
+  seleccion=pos;
+  pistasUsadas++; elPistas.textContent=pistasUsadas;
+  pintar();
+  revisarVictoria();
+});
+
+document.addEventListener("keydown", e=>{
+  if(e.key>="1" && e.key<="9") ponerNumero(Number(e.key));
+  else if(e.key==="Backspace"||e.key==="Delete"||e.key==="0")
+    document.getElementById("btn-borrar").click();
+  else if(e.key.toLowerCase()==="n") btnNotas.click();
+  else if(seleccion>=0 && e.key.startsWith("Arrow")){
+    e.preventDefault();
+    let f=Math.floor(seleccion/9), c=seleccion%9;
+    if(e.key==="ArrowUp") f=Math.max(0,f-1);
+    if(e.key==="ArrowDown") f=Math.min(8,f+1);
+    if(e.key==="ArrowLeft") c=Math.max(0,c-1);
+    if(e.key==="ArrowRight") c=Math.min(8,c+1);
+    seleccion=f*9+c; pintar();
+  }
+});
+
+nuevoJuego();
+</script>
+</body>
+</html>
