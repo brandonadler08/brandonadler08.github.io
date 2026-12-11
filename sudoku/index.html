@@ -496,7 +496,43 @@ function mostrarEstadisticas(){
     ["Errores de lógica (sin conflicto visible)", logicos]
   ];
   elStats.innerHTML="<h2>Tu progreso</h2>"+
-    filas.map(([k,v])=>"<div class='fila'><span>"+k+"</span><b>"+v+"</b></div>").join("");
+    filas.map(([k,v])=>"<div class='fila'><span>"+k+"</span><b>"+v+"</b></div>").join("")+
+    "<button id='btn-enviar' type='button' style='width:100%;margin-top:12px;padding:12px;"+
+    "font-size:15px;font-weight:700;background:var(--accent);color:#141414;border:none;"+
+    "border-radius:10px;cursor:pointer;'>Enviar mi última partida a Formi</button>";
+  document.getElementById("btn-enviar").addEventListener("click", enviarPartida);
+}
+
+/* Empaqueta la última partida (movimiento por movimiento) para compartirla. */
+async function enviarPartida(){
+  const h=leerJSON(K_HISTORIAL,[]);
+  if(!h.length) return;
+  const p=h[h.length-1];
+  const tipos={numero:0,borrar:1,nota:2,pista:3};
+  const payload={
+    v:1, jugador:p.jugador, inicio:p.inicio, fin:p.fin, nivel:p.nivel,
+    pistasIniciales:p.pistasIniciales, completado:p.completado,
+    avancePct:p.avancePct, duracionSeg:p.duracionSeg, errores:p.errores,
+    pistasUsadas:p.pistasUsadas, tablero:p.tablero,
+    movimientos:p.movimientos.map(m=>[
+      m.t, m.pos, m.valor, tipos[m.tipo]??0,
+      m.correcto===undefined?-1:(m.correcto?1:0),
+      m.conflictoVisible?1:0
+    ])
+  };
+  const texto="SUDOKU-PARTIDA-v1\n"+JSON.stringify(payload);
+  try{
+    if(navigator.share){ await navigator.share({text:texto}); return; }
+    throw new Error("sin share");
+  }catch(e){
+    try{
+      await navigator.clipboard.writeText(texto);
+      elMensaje.textContent="Partida copiada. Pégala en el chat con Formi.";
+      elMensaje.className="";
+    }catch(e2){
+      prompt("Copia tu partida y mándasela a Formi:", texto);
+    }
+  }
 }
 
 /* ============ Controles ============ */
