@@ -36,6 +36,12 @@
     flex:1; background:var(--panel); border:1px solid var(--line); border-radius:8px;
     color:var(--text); padding:8px 10px; font-size:15px; font-weight:600;
   }
+  .niveles{width:min(92vw,450px); display:flex; gap:6px; margin-bottom:10px;}
+  .niveles button{
+    flex:1; padding:8px 2px; font-size:12.5px; font-weight:700; cursor:pointer;
+    background:var(--panel); color:var(--muted); border:1px solid var(--line); border-radius:9px;
+  }
+  .niveles button.activo{background:var(--accent); color:#2a0a1c; border-color:var(--accent);}
   .barra{
     width:min(92vw,450px); display:flex; justify-content:space-between; align-items:center;
     background:var(--panel); border:1px solid var(--line); border-radius:12px;
@@ -107,14 +113,16 @@
 </style>
 </head>
 <body>
-  <h1>Sudoku <span class="nivel">Avanzado</span></h1>
+  <h1>Sudoku <span class="nivel" id="nivelTitulo">Avanzado</span></h1>
   <div style="font-size:17px;font-weight:800;color:var(--accent);margin:2px 0 4px;">💗 Te amo, Diana 💗</div>
-  <div class="sub">Tableros de nivel avanzado con solución única, hechos para ti, Diana.<br>Tu partida se guarda sola: si cierras y vuelves, sigues donde ibas. Te amo 💗</div>
+  <div class="sub">Tableros con solución única en 5 niveles, hechos para ti, Diana.<br>Tu partida se guarda sola: si cierras y vuelves, sigues donde ibas. Te amo 💗</div>
 
   <div class="jugador">
     <label for="nombre">Jugadora:</label>
     <input id="nombre" type="text" maxlength="30" autocomplete="off">
   </div>
+
+  <div class="niveles" id="niveles" aria-label="Dificultad"></div>
 
   <div class="barra">
     <div><span class="etiqueta">Tiempo</span><b id="tiempo">00:00</b></div>
@@ -143,7 +151,13 @@
 /* Las partidas terminadas se envían automáticamente a Formi
    (formi@muse.ai) vía FormSubmit para su análisis. */
 const CONFIG = { syncUrl: "https://formsubmit.co/ajax/1cbc910459f65d5e28e3a71835583879" };
-const CLUES_OBJETIVO = 26; // nivel avanzado
+const NIVELES = [
+  {id:"muy-facil", nombre:"Muy fácil", clues:42},
+  {id:"facil",     nombre:"Fácil",     clues:38},
+  {id:"medio",     nombre:"Medio",     clues:34},
+  {id:"dificil",   nombre:"Difícil",   clues:30},
+  {id:"avanzado",  nombre:"Avanzado",  clues:26}
+];
 
 /* ============ Generador (solución única) ============ */
 function barajar(a){
@@ -191,12 +205,12 @@ function contarSoluciones(t, limite){
   }
   return total;
 }
-function generarTablero(){
+function generarTablero(cluesObjetivo){
   const solucion=generarSolucion();
   const puzzle=solucion.slice();
   let pistas=81;
   for(const pos of barajar([...Array(81).keys()])){
-    if(pistas<=CLUES_OBJETIVO) break;
+    if(pistas<=cluesObjetivo) break;
     const respaldo=puzzle[pos];
     puzzle[pos]=0;
     if(contarSoluciones(puzzle.slice(),2)!==1) puzzle[pos]=respaldo;
@@ -210,6 +224,7 @@ const K_ESTADO="sudoku_avanzado_estado";
 const K_HISTORIAL="sudoku_avanzado_historial";
 const K_COLA="sudoku_avanzado_cola_sync";
 const K_JUGADOR="sudoku_avanzado_jugador";
+const K_NIVEL="sudoku_nivel";
 
 function leerJSON(clave, defecto){
   try{ const v=localStorage.getItem(clave); return v?JSON.parse(v):defecto; }
@@ -328,7 +343,7 @@ function construirRegistro(completado){
     jugador: jugador(),
     inicio: inicioISO,
     fin: new Date().toISOString(),
-    nivel: "avanzado",
+    nivel: nivelActual.id,
     pistasIniciales: puzzle.filter(v=>v!==0).length,
     completado,
     avancePct: Math.round(correctas/81*100),
@@ -372,15 +387,38 @@ async function sincronizar(){
   }
 }
 
+/* ============ Nivel de dificultad ============ */
+let nivelActual = NIVELES.find(n=>n.id===leerJSON(K_NIVEL,"dificil")) || NIVELES[3];
+function pintarNiveles(){
+  const cont=document.getElementById("niveles");
+  cont.innerHTML="";
+  for(const n of NIVELES){
+    const b=document.createElement("button");
+    b.type="button"; b.textContent=n.nombre;
+    b.className = n.id===nivelActual.id ? "activo" : "";
+    b.addEventListener("click",()=>{
+      if(n.id===nivelActual.id) return;
+      nivelActual=n;
+      guardarJSON(K_NIVEL, n.id);
+      pintarNiveles();
+      document.getElementById("nivelTitulo").textContent=n.nombre;
+      elMensaje.textContent="Nivel "+n.nombre+": toca Nuevo juego para jugarlo. Te amo, Diana 💗";
+      elMensaje.className="";
+    });
+    cont.appendChild(b);
+  }
+  document.getElementById("nivelTitulo").textContent=nivelActual.nombre;
+}
+
 /* ============ Flujo del juego ============ */
 function nuevoJuego(){
   if(!terminado && puzzle && movimientos.length>0){
     registrarPartida(false); // la anterior queda como abandonada
   }
-  elMensaje.textContent="Generando tablero avanzado…";
+  elMensaje.textContent="Generando tablero "+nivelActual.nombre.toLowerCase()+"…";
   elMensaje.className="";
   setTimeout(()=>{
-    const g=generarTablero();
+    const g=generarTablero(nivelActual.clues);
     puzzle=g.puzzle; solucion=g.solucion;
     valores=puzzle.slice();
     fijas=puzzle.map(v=>v!==0);
@@ -604,6 +642,7 @@ window.addEventListener("beforeunload", guardarEstado);
 document.addEventListener("visibilitychange", ()=>{ if(document.hidden) guardarEstado(); });
 
 /* ============ Arranque ============ */
+pintarNiveles();
 sincronizar();
 if(!restaurarEstado()) nuevoJuego();
 </script>
