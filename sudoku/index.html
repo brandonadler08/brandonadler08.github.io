@@ -6,13 +6,13 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Sudoku Avanzado</title>
+<title>Te amo Diana 💗 Sudoku</title>
 <style>
   :root{
-    --bg:#101418; --panel:#1a2129; --cell:#222b36;
-    --line:#3a4656; --line-strong:#7d8ea3; --text:#e8eef5; --muted:#93a3b5;
-    --accent:#f5b301; --accent-soft:rgba(245,179,1,.16); --same:rgba(245,179,1,.30);
-    --given:#e8eef5; --user:#ffd34d; --error:#ff5d5d; --error-bg:rgba(255,93,93,.18);
+    --bg:#2a0a1c; --panel:#3d1028; --cell:#4a1431;
+    --line:#6e2450; --line-strong:#e56aa5; --text:#ffe3f1; --muted:#e79ac0;
+    --accent:#ff5ca8; --accent-soft:rgba(255,92,168,.18); --same:rgba(255,92,168,.34);
+    --given:#fff0f7; --user:#ff8fbf; --error:#ff5d5d; --error-bg:rgba(255,93,93,.20);
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
   body{
@@ -20,6 +20,11 @@
     font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
     display:flex; flex-direction:column; align-items:center; padding:16px 12px 28px;
   }
+  body::before{content:"te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗 te amo diana 💗";
+    position:fixed; inset:-60px; z-index:0; pointer-events:none; overflow:hidden;
+    font-size:20px; font-weight:700; line-height:2.6; letter-spacing:2px; text-align:center;
+    color:var(--accent); opacity:.08; transform:rotate(-8deg) scale(1.15);}
+  body>*{position:relative; z-index:1;}
   h1{margin:4px 0 2px; font-size:26px; letter-spacing:.5px;}
   h1 .nivel{color:var(--accent);}
   .sub{color:var(--muted); font-size:13px; margin-bottom:12px; text-align:center;}
@@ -57,7 +62,7 @@
   .celda.ultima-fila{border-bottom:none;}
   .celda.relacionada{background:var(--accent-soft);}
   .celda.mismo-numero{background:var(--same);}
-  .celda.seleccionada{background:var(--accent); color:#141414;}
+  .celda.seleccionada{background:var(--accent); color:#2a0a1c;}
   .celda.error{color:var(--error); background:var(--error-bg);}
   .celda.seleccionada.error{background:var(--error); color:#fff;}
   .notas{
@@ -72,7 +77,7 @@
     flex:1; padding:11px 4px; font-size:14px; font-weight:600; cursor:pointer;
     background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:10px;
   }
-  .controles button.activo{background:var(--accent); color:#141414; border-color:var(--accent);}
+  .controles button.activo{background:var(--accent); color:#2a0a1c; border-color:var(--accent);}
   .controles button:active{transform:scale(.97);}
   #teclado{width:min(92vw,450px); display:grid; grid-template-columns:repeat(9,1fr); gap:6px;}
   #teclado button{
@@ -86,7 +91,7 @@
     position:absolute; top:2px; right:5px; font-size:10px; color:var(--muted); font-weight:500;
   }
   #mensaje{min-height:24px; margin-top:14px; font-size:16px; font-weight:600; text-align:center;}
-  #mensaje.gano{color:#4ade80;}
+  #mensaje.gano{color:#ff8fbf;}
   #estadisticas{
     width:min(92vw,450px); background:var(--panel); border:1px solid var(--line);
     border-radius:12px; padding:14px 16px; margin-top:10px; display:none;
@@ -103,7 +108,8 @@
 </head>
 <body>
   <h1>Sudoku <span class="nivel">Avanzado</span></h1>
-  <div class="sub">Tableros de nivel avanzado con solución única.<br>Tu partida se guarda sola: si cierras y vuelves, sigues donde ibas.</div>
+  <div style="font-size:17px;font-weight:800;color:var(--accent);margin:2px 0 4px;">💗 Te amo, Diana 💗</div>
+  <div class="sub">Tableros de nivel avanzado con solución única, hechos para ti, Diana.<br>Tu partida se guarda sola: si cierras y vuelves, sigues donde ibas. Te amo 💗</div>
 
   <div class="jugador">
     <label for="nombre">Jugadora:</label>
@@ -129,7 +135,7 @@
   <div id="teclado"></div>
   <div id="mensaje"></div>
   <div id="estadisticas"></div>
-  <div class="pie">Toca una celda y luego un número. Tus partidas y errores se guardan para ver tu progreso y ayudarte a mejorar.</div>
+  <div class="pie">Toca una celda y luego un número. Tus partidas y errores se guardan para ver tu progreso y ayudarte a mejorar. Te amo, Diana 💗</div>
 
 <script>
 "use strict";
@@ -427,7 +433,7 @@ function revisarVictoria(){
   clearInterval(temporizador);
   localStorage.removeItem(K_ESTADO);
   registrarPartida(true);
-  elMensaje.textContent="¡Lo resolviste! Tiempo: "+formatoTiempo(segundos)+
+  elMensaje.textContent="¡Lo resolviste, Diana! Te amo 💗 Tiempo: "+formatoTiempo(segundos)+
     " · Errores: "+errores+" · Pistas: "+pistasUsadas;
   elMensaje.className="gano";
 }
@@ -472,7 +478,7 @@ function mostrarEstadisticas(){
   if(elStats.style.display==="block"){ elStats.style.display="none"; return; }
   elStats.style.display="block";
   if(!h.length){
-    elStats.innerHTML="<h2>Tu progreso</h2><div class='fila'><span>Partidas terminadas</span><b>0</b></div>"+
+    elStats.innerHTML="<h2>Tu progreso, Diana 💗</h2><div class='fila'><span>Partidas terminadas</span><b>0</b></div>"+
       "<div class='fila'><span>Termina tu primera partida para ver tus estadísticas</span><b></b></div>";
     return;
   }
@@ -502,7 +508,7 @@ function mostrarEstadisticas(){
     ["Errores por descuido (número repetido a la vista)", visibles],
     ["Errores de lógica (sin conflicto visible)", logicos]
   ];
-  elStats.innerHTML="<h2>Tu progreso</h2>"+
+  elStats.innerHTML="<h2>Tu progreso, Diana 💗</h2>"+
     filas.map(([k,v])=>"<div class='fila'><span>"+k+"</span><b>"+v+"</b></div>").join("")+
     "<button id='btn-enviar' type='button' style='width:100%;margin-top:12px;padding:12px;"+
     "font-size:15px;font-weight:700;background:var(--accent);color:#141414;border:none;"+
@@ -601,5 +607,6 @@ document.addEventListener("visibilitychange", ()=>{ if(document.hidden) guardarE
 sincronizar();
 if(!restaurarEstado()) nuevoJuego();
 </script>
+  <div style="text-align:center;font-weight:800;color:var(--accent);padding:10px 0 4px;font-size:15px;">💗 te amo diana · te amo diana · te amo diana 💗</div>
 </body>
 </html>
