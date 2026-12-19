@@ -150,6 +150,7 @@
 
   <div id="teclado"></div>
   <div id="mensaje"></div>
+  <div id="guardado" style="font-size:12px;color:var(--muted);min-height:16px;"></div>
   <div id="estadisticas"></div>
   <div class="pie">Toca una celda y luego un número. Tus partidas y errores se guardan para ver tu progreso y ayudarte a mejorar. Te amo, Diana 💗</div>
 
@@ -242,6 +243,37 @@ function guardarJSON(clave, valor){
   try{ localStorage.setItem(clave, JSON.stringify(valor)); }catch(e){}
 }
 
+
+/* Respaldo en IndexedDB: algunos navegadores internos (WhatsApp) borran localStorage al cerrar. */
+function idbAbrir(){
+  return new Promise(res=>{
+    try{
+      const r=indexedDB.open("sudoku-diana",1);
+      r.onupgradeneeded=()=>r.result.createObjectStore("estado");
+      r.onsuccess=()=>res(r.result);
+      r.onerror=()=>res(null);
+    }catch(e){ res(null); }
+  });
+}
+async function idbGuardar(valor){
+  const db=await idbAbrir(); if(!db) return;
+  try{ db.transaction("estado","readwrite").objectStore("estado").put(valor,"actual"); }catch(e){}
+}
+async function idbLeer(){
+  const db=await idbAbrir(); if(!db) return null;
+  return new Promise(res=>{
+    try{
+      const q=db.transaction("estado").objectStore("estado").get("actual");
+      q.onsuccess=()=>res(q.result||null);
+      q.onerror=()=>res(null);
+    }catch(e){ res(null); }
+  });
+}
+async function idbBorrar(){
+  const db=await idbAbrir(); if(!db) return;
+  try{ db.transaction("estado","readwrite").objectStore("estado").delete("actual"); }catch(e){}
+}
+
 /* ============ Estado del juego ============ */
 let puzzle, solucion, valores, fijas, notas;
 let seleccion=-1, modoNotas=false, errores=0, pistasUsadas=0;
@@ -312,18 +344,25 @@ function arrancarReloj(){
 }
 
 function guardarEstado(){
-  if(terminado) return;
-  guardarJSON(K_ESTADO,{
+  if(terminado || !puzzle) return;
+  const estado={
     puzzle, solucion, valores, fijas,
     notas: notas.map(s=>[...s]),
-    errores, pistasUsadas, segundos, movimientos, inicioISO
-  });
+    errores, pistasUsadas, segundos, movimientos, inicioISO,
+    nivel: nivelActual.id, guardadoEn: Date.now()
+  };
+  guardarJSON(K_ESTADO, estado);
+  idbGuardar(estado);
+  const g=document.getElementById("guardado");
+  if(g) g.textContent="Partida guardada \u2713 " + new Date().toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
 }
-function restaurarEstado(){
-  const e=leerJSON(K_ESTADO,null);
-  if(!e || !Array.isArray(e.puzzle) || e.puzzle.length!==81) return false;
-  puzzle=e.puzzle; solucion=e.solucion; valores=e.valores; fijas=e.fijas;
-  notas=e.notas.map(a=>new Set(a));
+function aplicarEstado(e){
+  if(!e || !Array.isArray(e.puzzle) || e.puzzle.length!==81 ||
+     !Array.isArray(e.valores) || !Array.isArray(e.solucion)) return false;
+  puzzle=e.puzzle; solucion=e.solucion; valores=e.valores;
+  fijas=Array.isArray(e.fijas)?e.fijas:puzzle.map(v=>v!==0);
+  notas=Array.isArray(e.notas)?e.notas.map(a=>new Set(a||[])):Array.from({length:81},()=>new Set());
+  if(e.nivel){ const n=NIVELES.find(x=>x.id===e.nivel); if(n){ nivelActual=n; pintarNiveles(); } }
   errores=e.errores||0; pistasUsadas=e.pistasUsadas||0;
   segundos=e.segundos||0; movimientos=e.movimientos||[];
   inicioISO=e.inicioISO||new Date().toISOString();
@@ -492,7 +531,7 @@ function revisarVictoria(){
   for(let i=0;i<81;i++) if(valores[i]!==solucion[i]) return;
   terminado=true;
   clearInterval(temporizador);
-  localStorage.removeItem(K_ESTADO);
+  localStorage.removeItem(K_ESTADO); idbBorrar();
   registrarPartida(true);
   elMensaje.textContent="¡Lo resolviste, Diana! Te amo 💗 Tiempo: "+formatoTiempo(segundos)+
     " · Errores: "+errores+" · Pistas: "+pistasUsadas;
@@ -685,12 +724,18 @@ document.addEventListener("keydown", e=>{
   }
 });
 window.addEventListener("beforeunload", guardarEstado);
+window.addEventListener("pagehide", guardarEstado);
 document.addEventListener("visibilitychange", ()=>{ if(document.hidden) guardarEstado(); });
 
 /* ============ Arranque ============ */
 pintarNiveles();
 sincronizar();
-if(!restaurarEstado()) nuevoJuego();
+(async ()=>{
+  if(aplicarEstado(leerJSON(K_ESTADO,null))) return;
+  const e=await idbLeer();
+  if(aplicarEstado(e)){ guardarJSON(K_ESTADO,e); return; }
+  nuevoJuego();
+})();
 </script>
   <div style="text-align:center;font-weight:800;color:var(--accent);padding:10px 0 4px;font-size:15px;">💗 te amo diana · te amo diana · te amo diana 💗</div>
 </body>
