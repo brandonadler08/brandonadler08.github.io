@@ -22,7 +22,11 @@ input[type=text]{width:70%;padding:11px;border-radius:10px;border:1px solid #aaa
 <div id="chat"></div>
 <p><input type="text" id="txt" placeholder="Escribe tu respuesta..." onkeydown="if(event.key==='Enter')enviar()">
 <button onclick="enviar()">Enviar</button><button class="alt" onclick="micro()">🎙 Hablar</button></p>
-<p id="eval" class="small"></p></div>
+<p id="eval" class="small"></p>
+<hr><h3>Modo IA conversacional (demo)</h3>
+<p class="small">Pega tu API key de Gemini (gratis en Google AI Studio). Se guarda solo en tu navegador, nunca se sube a GitHub. Con la key puesta, el simulador deja el guion fijo y conversa de verdad: el deudor reacciona a tu negociación y al terminar la IA evalúa tu llamada.</p>
+<p><input type="text" id="apikey" placeholder="API key de Gemini" style="width:60%">
+<button class="alt" onclick="guardarKey()">Guardar key</button> <span id="keyok" class="small"></span></p></div>
 <div class="card"><h2>Escalas de negociación</h2><ol>
 <li>Saldo total hoy</li><li>Pago único con descuento máximo de morarios</li>
 <li>Plan semanal: inicial 25%, semanal mínimo $1,500, empezar alto</li>
@@ -71,9 +75,10 @@ let u=new SpeechSynthesisUtterance(t);u.lang='es-MX';let v=speechSynthesis.getVo
 function msg(t,clase){let d=document.createElement('div');d.className='msg '+clase;d.textContent=t;let c=document.getElementById('chat');c.appendChild(d);c.scrollTop=c.scrollHeight;registro.push(clase+': '+t)}
 function iniciar(){paso=0;activo=true;registro=[];document.getElementById('chat').innerHTML='';document.getElementById('eval').textContent='';
 let rol=document.getElementById('rol').value,c=casos[+document.getElementById('caso').value];
+historialIA=[];promptIA=(rol==='gestor'?personas[+document.getElementById('caso').value]:promptGestor)+" Responde SOLO como tu personaje en la llamada, en español mexicano, máximo 3 frases por turno, sin acotaciones ni asteriscos. No rompas el personaje.";
 let t=rol==='gestor'?c.deudor:"Buenas tardes, ¿tengo el gusto de hablar con el titular? ¿Es usted? Le llamo del Área Legal de Banco Azteca referente al adeudo que presenta. ¿Cuál fue el motivo del atraso?";
 msg(t,'bot');hablar(t)}
-function enviar(){let i=document.getElementById('txt');if(!i.value.trim()||!activo)return;msg(i.value,'yo');i.value='';setTimeout(responder,600)}
+function enviar(){let i=document.getElementById('txt');if(!i.value.trim()||!activo)return;let v=i.value;msg(v,'yo');i.value='';if(localStorage.getItem('gemini_key'))responderIA(v);else setTimeout(responder,600)}
 function responder(){let rol=document.getElementById('rol').value,c=casos[+document.getElementById('caso').value];let t;
 if(rol==='gestor'){t=paso<c.obj.length?c.obj[paso++]:"Quedamos entonces. Gracias por su tiempo."}
 else{const guion=["Entiendo. Su saldo total hoy es el que marca su cuenta; si no puede liquidar, le ofrezco pago único con descuento máximo de morarios, pago inmediato hoy. ¿Lo cubre hoy o armamos plan semanal?",
@@ -82,6 +87,9 @@ else{const guion=["Entiendo. Su saldo total hoy es el que marca su cuenta; si no
 "Cerramos: monto, fecha, hora y canal confirmados. Paso su compromiso a confirmación con mi team leader y le llamo para verificar que se reflejó. ¿Correcto?"];
 t=guion[Math.min(paso++,guion.length-1)]}
 msg(t,'bot');hablar(t)}
+async function responderIA(v){historialIA.push({role:'user',parts:[{text:v}]});
+try{let t=await gemini(promptIA,historialIA);historialIA.push({role:'model',parts:[{text:t}]});msg(t,'bot');hablar(t)}
+catch(e){msg('Error de IA: '+e.message+' (revisa tu key)','bot')}}
 function micro(){let R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){alert('Tu navegador no permite micrófono aquí; escribe tu respuesta.');return}
 let r=new R();r.lang='es-MX';r.onresult=e=>{document.getElementById('txt').value=e.results[0][0].transcript;enviar()};r.start()}
 function terminar(){activo=false;speechSynthesis.cancel();let txt=registro.join(' ').toLowerCase();
@@ -89,6 +97,27 @@ let puntos=[['saldo total o total hoy',/total/],['descuento de morarios',/morari
 ['fecha u hora de pago',/hoy|mañana|hora|antes de/],['canal de pago',/paga fácil|paga facil|sucursal|7-eleven|app|spei/],
 ['ticket o comprobante',/ticket|comprobante/],['cliente único o SPEI',/cliente único|cliente unico|spei/],['confirmación team leader',/team leader|supervisor/]];
 let html='<b>Evaluación de la llamada:</b><br>'+puntos.map(p=>(p[1].test(txt)?'✓ ':'✗ Faltó: ')+p[0]).join('<br>');
-document.getElementById('eval').innerHTML=html}
+document.getElementById('eval').innerHTML=html;
+if(localStorage.getItem('gemini_key')&&historialIA.length>1){
+gemini('Eres supervisor de cobranza Banco Azteca. Evalúa la llamada del gestor: escalas de negociación, sondeo, manejo de objeciones, cierre con monto/fecha/hora/canal, CU, ticket, confirmación con team leader. Da calificación de 0 a 10, 3 aciertos y 3 mejoras concretas, breve.',
+[{role:'user',parts:[{text:registro.join('\n')}]}]).then(t=>{document.getElementById('eval').innerHTML+='<br><br><b>Evaluación IA:</b><br>'+t.replace(/\n/g,'<br>')}).catch(e=>{})}}
+
+let historialIA=[],promptIA='';
+function guardarKey(){let k=document.getElementById('apikey').value.trim();if(k){localStorage.setItem('gemini_key',k);document.getElementById('keyok').textContent='Key guardada en este navegador ✓'}}
+if(localStorage.getItem('gemini_key'))document.getElementById('keyok').textContent='Key guardada en este navegador ✓';
+async function gemini(textoSistema,historial){
+ let k=localStorage.getItem('gemini_key');if(!k)return null;
+ let body={systemInstruction:{parts:[{text:textoSistema}]},contents:historial,generationConfig:{temperature:0.9,maxOutputTokens:300}};
+ let r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+ {method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify(body)});
+ let d=await r.json();if(!r.ok)throw new Error((d.error&&d.error.message)||r.status);
+ return d.candidates[0].content.parts.map(p=>p.text).join(' ')}
+const personas=[
+"Eres un deudor mexicano de Banco Azteca, crédito de consumo, 12 semanas de atraso, saldo total $18,400, pago único con descuento de morarios $11,900. No tienes el total, cobras los viernes, pones objeciones reales (puro interés, luego pago, solo puedo $500) pero si el gestor negocia bien por escalas aceptas plan o pago único con fecha y hora.",
+"Eres un deudor de Banco Azteca con moto Italika, 9 semanas de atraso, saldo $32,000. Te quedaste sin trabajo, no puedes pagar el plan; consideras devolver la moto (RMD) si te explican sucursal, cita y papeles. Si te presionan sin opciones te cierras.",
+"Eres una deudora de telefonía Banco Azteca, 7 semanas de atraso, saldo $6,800. Dices que ya pagaste $800 en 7-Eleven el martes y perdiste el ticket. Si el gestor verifica con calma y te da el faltante exacto, aceptas pagar hoy y mandar ticket.",
+"Eres un deudor con Tarjeta Oro (TOR) de Banco Azteca, plan de pagos roto, saldo $24,500. Este mes no pudiste, solo tienes $1,000 esta semana. Preguntas si se rompió tu convenio y si puedes pagar por Paga Fácil."];
+const promptGestor="Eres un gestor experto del Área Legal de Banco Azteca en llamada de cobranza. Sigues las escalas: saldo total hoy, pago único con descuento máximo de morarios, plan semanal (inicial 25%, semanal mínimo $1,500, empezar alto), RMD si aplica, pago parcial arriba de $1,500 o 20%. Sondeas motivo de atraso, manejas objeciones sin discutir, cierras con monto, fecha, hora y canal, entregas CU, pides ticket y confirmas con team leader. Hablas como mexicano, firme y respetuoso, respuestas cortas de llamada real.";
+
 speechSynthesis.getVoices();
 </script></body></html>
