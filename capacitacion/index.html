@@ -25,8 +25,8 @@ input[type=text]{width:70%;padding:11px;border-radius:10px;border:1px solid #aaa
 <p id="eval" class="small"></p>
 <hr><h3>Modo IA conversacional (demo)</h3>
 <p class="small">Pega tu API key de Gemini (gratis en Google AI Studio). Se guarda solo en tu navegador, nunca se sube a GitHub. Con la key puesta, el simulador deja el guion fijo y conversa de verdad: el deudor reacciona a tu negociación y al terminar la IA evalúa tu llamada.</p>
-<p><input type="text" id="apikey" placeholder="API key de Gemini" style="width:60%">
-<button class="alt" onclick="guardarKey()">Guardar key</button> <span id="keyok" class="small"></span></p></div>
+<p><input type="password" id="apikey" placeholder="API key de Gemini" autocomplete="off" style="width:60%;padding:11px;border-radius:10px;border:1px solid #aaa;font-size:16px">
+<button class="alt" onclick="guardarKey()">Guardar key</button><button onclick="probarKey()">Probar key</button><button onclick="borrarKey()">Borrar key</button> <span id="keyok" class="small"></span></p></div>
 <div class="card"><h2>Escalas de negociación</h2><ol>
 <li>Saldo total hoy</li><li>Pago único con descuento máximo de morarios</li>
 <li>Plan semanal: inicial 25%, semanal mínimo $1,500, empezar alto</li>
@@ -103,12 +103,16 @@ gemini('Eres supervisor de cobranza Banco Azteca. Evalúa la llamada del gestor:
 [{role:'user',parts:[{text:registro.join('\n')}]}]).then(t=>{document.getElementById('eval').innerHTML+='<br><br><b>Evaluación IA:</b><br>'+t.replace(/\n/g,'<br>')}).catch(e=>{})}}
 
 let historialIA=[],promptIA='';
-function guardarKey(){let k=document.getElementById('apikey').value.trim();if(k){localStorage.setItem('gemini_key',k);document.getElementById('keyok').textContent='Key guardada en este navegador ✓'}}
+function guardarKey(){let k=document.getElementById('apikey').value.trim();if(k){localStorage.setItem('gemini_key',k);document.getElementById('apikey').value='';document.getElementById('keyok').textContent='Key guardada en este navegador ✓'}}
+function borrarKey(){localStorage.removeItem('gemini_key');document.getElementById('keyok').textContent='Key borrada de este navegador'}
+async function probarKey(){guardarKey();let s=document.getElementById('keyok');if(!localStorage.getItem('gemini_key')){s.textContent='Primero pega tu key';return}
+s.textContent='Probando key...';try{await gemini('Responde solo: OK',[{role:'user',parts:[{text:'OK'}]}]);s.textContent='Key probada y funcionando ✓ Ya puedes iniciar la llamada'}
+catch(e){s.textContent='La key no jaló: '+e.message}}
 if(localStorage.getItem('gemini_key'))document.getElementById('keyok').textContent='Key guardada en este navegador ✓';
 async function gemini(textoSistema,historial){
  let k=localStorage.getItem('gemini_key');if(!k)return null;
- let body={systemInstruction:{parts:[{text:textoSistema}]},contents:historial,generationConfig:{temperature:0.9,maxOutputTokens:300}};
- let r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+ let body={systemInstruction:{parts:[{text:textoSistema}]},contents:historial,generationConfig:{maxOutputTokens:300}};
+ let r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
  {method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify(body)});
  let d=await r.json();if(!r.ok)throw new Error((d.error&&d.error.message)||r.status);
  return d.candidates[0].content.parts.map(p=>p.text).join(' ')}
