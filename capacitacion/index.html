@@ -7,7 +7,12 @@ button.alt{background:#c9a227;color:#111}.opt{display:block;width:100%;text-alig
 .opt.ok{background:#c8e6c9}.opt.bad{background:#ffcdd2}#chat{height:320px;overflow:auto;border:1px solid #ccc;border-radius:10px;padding:10px;background:#f7f9fc}
 .msg{margin:8px 0;padding:9px 12px;border-radius:12px;max-width:85%}.bot{background:#e3ecfa}.yo{background:#fff3cd;margin-left:auto}
 input[type=text]{width:70%;padding:11px;border-radius:10px;border:1px solid #aaa;font-size:16px}select{padding:10px;border-radius:10px;font-size:16px}
-.small{color:#555;font-size:14px}</style></head><body><main>
+.small{color:#555;font-size:14px}
+#avatarLlamada{transition:box-shadow .2s,transform .2s}
+#avatarLlamada.hablando{box-shadow:0 0 0 10px rgba(46,204,113,.55),0 0 0 24px rgba(46,204,113,.25);transform:scale(1.06)}
+#avatarLlamada.escuchando{box-shadow:0 0 0 10px rgba(52,152,219,.55),0 0 0 24px rgba(52,152,219,.25)}
+#avatarLlamada.pensando{box-shadow:0 0 0 10px rgba(241,196,15,.55),0 0 0 24px rgba(241,196,15,.25)}
+#indicador{font-weight:bold;font-size:18px;min-height:26px}</style></head><body><main>
 <h1>Capacitación Cobranza<br>Banco Azteca</h1>
 <nav style="text-align:center;margin:10px 0">
 <button onclick="ver('secCuestionario')">📝 Cuestionario</button>
@@ -37,7 +42,7 @@ input[type=text]{width:70%;padding:11px;border-radius:10px;border:1px solid #aaa
 <button class="alt" onclick="guardarKey()">Guardar key</button><button onclick="probarKey()">Probar key</button><button onclick="borrarKey()">Borrar key</button> <span id="keyok" class="small"></span></p></div>
 <div id="pantallaLlamada" style="display:none;position:fixed;inset:0;background:linear-gradient(180deg,#0a2f5e,#061a36);color:#fff;z-index:99;text-align:center;padding:40px 16px">
 <div style="width:110px;height:110px;border-radius:50%;background:#c9a227;color:#0a2f5e;font-size:52px;line-height:110px;margin:20px auto" id="avatarLlamada">👤</div>
-<h2 id="nombreLlamada" style="color:#fff">Deudor</h2><p id="estadoLlamada">Llamando…</p><p id="timerLlamada" style="font-size:22px">00:00</p>
+<h2 id="nombreLlamada" style="color:#fff">Deudor</h2><p id="estadoLlamada">Llamando…</p><p id="indicador"></p><p id="timerLlamada" style="font-size:22px">00:00</p>
 <div id="onda" style="font-size:28px;letter-spacing:4px;height:40px"></div>
 <p id="subtitulo" style="max-width:640px;margin:14px auto;background:rgba(255,255,255,.12);border-radius:12px;padding:12px;min-height:48px"></p>
 <p><button class="alt" id="btnContestar" onclick="contestar()" style="font-size:19px;padding:16px 28px;border-radius:50px">📞 Contestar</button>
@@ -106,7 +111,7 @@ siguiente()}
 function msg(t,clase){let d=document.createElement('div');d.className='msg '+clase;d.textContent=t;let c=document.getElementById('chat');c.appendChild(d);c.scrollTop=c.scrollHeight;registro.push(clase+': '+t)}
 function iniciar(){paso=0;activo=true;registro=[];document.getElementById('chat').innerHTML='';document.getElementById('eval').textContent='';
 let rol=document.getElementById('rol').value,c=casos[+document.getElementById('caso').value];
-historialIA=[];promptIA=(rol==='gestor'?personas[+document.getElementById('caso').value]:promptGestor)+" Responde SOLO como tu personaje en la llamada, en español mexicano, máximo 3 frases por turno, sin acotaciones ni asteriscos. No rompas el personaje.";
+historialIA=[];promptIA=(rol==='gestor'?personas[+document.getElementById('caso').value]:promptGestor)+" Responde SOLO como tu personaje en la llamada, en español mexicano, máximo 2 frases cortas por turno, sin acotaciones ni asteriscos. No rompas el personaje.";
 let t=rol==='gestor'?c.deudor:"Buenas tardes, ¿tengo el gusto de hablar con el titular? ¿Es usted? Le llamo del Área Legal de Banco Azteca referente al adeudo que presenta. ¿Cuál fue el motivo del atraso?";
 msg(t,'bot');hablar(t)}
 function enviar(){let i=document.getElementById('txt');if(!i.value.trim()||!activo)return;let v=i.value;msg(v,'yo');i.value='';responderIA(v)}
@@ -142,7 +147,7 @@ catch(e){s.textContent='La key no jaló: '+e.message}}
 if(localStorage.getItem('gemini_key'))document.getElementById('keyok').textContent='Key guardada en este navegador ✓';
 async function gemini(textoSistema,historial){
  let k=localStorage.getItem('gemini_key');
- let body={systemInstruction:{parts:[{text:textoSistema}]},contents:historial,generationConfig:{maxOutputTokens:300}};
+ let body={systemInstruction:{parts:[{text:textoSistema}]},contents:historial,generationConfig:{maxOutputTokens:140}};
  let r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
  {method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify(body)});
  let d=await r.json();if(!r.ok)throw new Error((d.error&&d.error.message)||r.status);
@@ -165,24 +170,16 @@ v.setUint16(22,1,true);v.setUint32(24,24000,true);v.setUint32(28,48000,true);v.s
 esc(36,'data');v.setUint32(40,n,true);for(let i=0;i<n;i++)v.setUint8(44+i,bin.charCodeAt(i));
 return new Blob([buf],{type:'audio/wav'})}
 async function hablarIA(t){
- let k=localStorage.getItem('gemini_key');if(!k)return false;
- let voz=document.getElementById('vozIA').value;if(voz==='navegador')return false;
- let modelos=[localStorage.getItem('modelo_tts'),'gemini-2.5-flash-preview-tts','gemini-2.5-pro-preview-tts','gemini-3.5-flash-lite'].filter(Boolean);
- for(let modelo of [...new Set(modelos)]){
-  try{
-   let r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+modelo+':generateContent',
-   {method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},
-   body:JSON.stringify({contents:[{parts:[{text:'Di esto en español mexicano, tono natural de llamada telefónica, como persona real: '+t}]}],
-   generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voz}}}}})});
-   let d=await r.json();if(!r.ok)continue;
-   let parte=d.candidates[0].content.parts.find(p=>p.inlineData);if(!parte)continue;
-   localStorage.setItem('modelo_tts',modelo);
-   if(audioActual)audioActual.pause();
-   audioActual=new Audio(URL.createObjectURL(pcmAWav(parte.inlineData.data)));
-   await audioActual.play();
-   return new Promise(res=>{audioActual.onended=()=>res(true);audioActual.onerror=()=>res(true)});
-  }catch(e){continue}}
- return false}
+ let frases=t.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[t];
+ let promesas=frases.map(f=>ttsFrase(f.trim()));
+ let sono=false;
+ for(let p of promesas){let blob=await p;if(!blob)continue;sono=true;
+  indicador('hablando','🟢 Hablando…');
+  if(audioActual)audioActual.pause();
+  audioActual=new Audio(URL.createObjectURL(blob));
+  await new Promise(res=>{audioActual.onended=res;audioActual.onerror=res;audioActual.play().catch(res)})}
+ indicador('','');
+ return sono}
 
 let timerInt=null,segundos=0,ondaInt=null,enLlamada=false;
 function tono(){try{let ctx=new (window.AudioContext||window.webkitAudioContext)();let o=ctx.createOscillator(),g=ctx.createGain();
@@ -205,13 +202,13 @@ function colgar(){enLlamada=false;clearInterval(timerInt);clearInterval(ondaInt)
 document.getElementById('pantallaLlamada').style.display='none';terminar()}
 function microLlamada(){let R=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(!R){document.getElementById('subtitulo').textContent='Tu navegador no permite micrófono; cuelga y escribe en el chat.';return}
-document.getElementById('estadoLlamada').textContent='Escuchando… habla ahora';
+document.getElementById('estadoLlamada').textContent='Escuchando… habla ahora';indicador('escuchando','🔵 Te escucho, habla…');
 let r=new R();r.lang='es-MX';r.interimResults=false;
 r.onresult=e=>{let v=e.results[0][0].transcript;document.getElementById('subtitulo').textContent='Tú: '+v;msg(v,'yo');
 document.getElementById('estadoLlamada').textContent='En llamada';responderIALlamada(v)};
-r.onerror=()=>{document.getElementById('estadoLlamada').textContent='En llamada (toca Hablar para intentar de nuevo)'};
+r.onerror=()=>{indicador('','');document.getElementById('estadoLlamada').textContent='En llamada (toca Hablar para intentar de nuevo)'};
 r.start()}
-async function responderIALlamada(v){historialIA.push({role:'user',parts:[{text:v}]});
+async function responderIALlamada(v){indicador('pensando','🟡 Pensando…');historialIA.push({role:'user',parts:[{text:v}]});
 try{let t=await gemini(promptIA,historialIA);historialIA.push({role:'model',parts:[{text:t}]});msg(t,'bot');
 document.getElementById('subtitulo').textContent=t;
 hablar(t,()=>{if(enLlamada&&document.getElementById('manosLibres').checked)microLlamada()})}
