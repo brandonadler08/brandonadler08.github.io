@@ -18,7 +18,10 @@ input[type=text]{width:70%;padding:11px;border-radius:10px;border:1px solid #aaa
 <label> Caso: <select id="caso"><option value="0">Consumo, 12 semanas de atraso</option><option value="1">Italika, no puede pagar</option>
 <option value="2">Telefonía, dice que ya pagó</option><option value="3">TOR, plan de pagos roto</option></select></label>
 <p><button onclick="abrirLlamada()">📞 Iniciar llamada</button><button class="alt" onclick="terminar()">Terminar y evaluar</button>
-<label><input type="checkbox" id="voz" checked> Voz</label></p>
+<label><input type="checkbox" id="voz" checked> Voz</label>
+<label> Voz del deudor: <select id="vozIA"><option value="Kore">Kore (mujer)</option><option value="Aoede">Aoede (mujer)</option>
+<option value="Puck">Puck (hombre)</option><option value="Charon">Charon (hombre grave)</option><option value="Fenrir">Fenrir (hombre)</option>
+<option value="navegador">Del navegador (robot)</option></select></label></p>
 <div id="chat"></div>
 <p><input type="text" id="txt" placeholder="Escribe tu respuesta..." onkeydown="if(event.key==='Enter')enviar()">
 <button onclick="enviar()">Enviar</button><button class="alt" onclick="micro()">🎙 Hablar</button></p>
@@ -83,6 +86,8 @@ function mejorVoz(){let vs=speechSynthesis.getVoices().filter(v=>v.lang.toLowerC
 let pref=['google español','sabina','dalia','paulina','monica','mónica','luciana','elena','microsoft'];
 for(let p of pref){let v=vs.find(v=>v.name.toLowerCase().includes(p));if(v)return v}return vs[0]}
 function hablar(t,alTerminar){if(!document.getElementById('voz').checked){if(alTerminar)alTerminar();return}
+hablarIA(t).then(ok=>{if(ok){if(alTerminar)alTerminar();return}hablarNavegador(t,alTerminar)});return}
+function hablarNavegador(t,alTerminar){
 speechSynthesis.cancel();let frases=t.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[t];let i=0;
 function siguiente(){if(i>=frases.length){if(alTerminar)alTerminar();return}
 let u=new SpeechSynthesisUtterance(frases[i++].trim());u.lang='es-MX';let v=mejorVoz();if(v)u.voice=v;
@@ -140,6 +145,35 @@ const personas=[
 const promptGestor="Eres un gestor experto del Área Legal de Banco Azteca en llamada de cobranza. Sigues las escalas: saldo total hoy, pago único con descuento máximo de morarios, plan semanal (inicial 25%, semanal mínimo $1,500, empezar alto), RMD si aplica, pago parcial arriba de $1,500 o 20%. Sondeas motivo de atraso, manejas objeciones sin discutir, cierras con monto, fecha, hora y canal, entregas CU, pides ticket y confirmas con team leader. Hablas como mexicano, firme y respetuoso, respuestas cortas de llamada real.";
 
 
+
+// Voz natural con Gemini TTS usando la misma key; si falla, cae a la voz del navegador
+let audioActual=null;
+function pcmAWav(b64){let bin=atob(b64),n=bin.length,buf=new ArrayBuffer(44+n),v=new DataView(buf);
+function esc(o,t){for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))}
+esc(0,'RIFF');v.setUint32(4,36+n,true);esc(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);
+v.setUint16(22,1,true);v.setUint32(24,24000,true);v.setUint32(28,48000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);
+esc(36,'data');v.setUint32(40,n,true);for(let i=0;i<n;i++)v.setUint8(44+i,bin.charCodeAt(i));
+return new Blob([buf],{type:'audio/wav'})}
+async function hablarIA(t){
+ let k=localStorage.getItem('gemini_key');if(!k)return false;
+ let voz=document.getElementById('vozIA').value;if(voz==='navegador')return false;
+ let modelos=[localStorage.getItem('modelo_tts'),'gemini-2.5-flash-preview-tts','gemini-2.5-pro-preview-tts','gemini-3.5-flash-lite'].filter(Boolean);
+ for(let modelo of [...new Set(modelos)]){
+  try{
+   let r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+modelo+':generateContent',
+   {method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},
+   body:JSON.stringify({contents:[{parts:[{text:'Di esto en español mexicano, tono natural de llamada telefónica, como persona real: '+t}]}],
+   generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voz}}}}})});
+   let d=await r.json();if(!r.ok)continue;
+   let parte=d.candidates[0].content.parts.find(p=>p.inlineData);if(!parte)continue;
+   localStorage.setItem('modelo_tts',modelo);
+   if(audioActual)audioActual.pause();
+   audioActual=new Audio(URL.createObjectURL(pcmAWav(parte.inlineData.data)));
+   await audioActual.play();
+   return new Promise(res=>{audioActual.onended=()=>res(true);audioActual.onerror=()=>res(true)});
+  }catch(e){continue}}
+ return false}
+
 let timerInt=null,segundos=0,ondaInt=null,enLlamada=false;
 function tono(){try{let ctx=new (window.AudioContext||window.webkitAudioContext)();let o=ctx.createOscillator(),g=ctx.createGain();
 o.frequency.value=440;g.gain.value=0.04;o.connect(g);g.connect(ctx.destination);o.start();setTimeout(()=>o.stop(),900)}catch(e){}}
@@ -157,7 +191,7 @@ ondaInt=setInterval(()=>{document.getElementById('onda').textContent=Array.from(
 iniciar();let ultimo=registro[registro.length-1]||'';
 document.getElementById('subtitulo').textContent=ultimo.replace('bot: ','');
 speechSynthesis.cancel();hablar(ultimo.replace('bot: ',''),()=>{if(enLlamada&&document.getElementById('manosLibres').checked)microLlamada()})}
-function colgar(){enLlamada=false;clearInterval(timerInt);clearInterval(ondaInt);speechSynthesis.cancel();
+function colgar(){enLlamada=false;clearInterval(timerInt);clearInterval(ondaInt);speechSynthesis.cancel();if(audioActual)audioActual.pause();
 document.getElementById('pantallaLlamada').style.display='none';terminar()}
 function microLlamada(){let R=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(!R){document.getElementById('subtitulo').textContent='Tu navegador no permite micrófono; cuelga y escribe en el chat.';return}
