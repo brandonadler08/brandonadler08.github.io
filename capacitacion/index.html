@@ -9,9 +9,14 @@ button.alt{background:#c9a227;color:#111}.opt{display:block;width:100%;text-alig
 input[type=text]{width:70%;padding:11px;border-radius:10px;border:1px solid #aaa;font-size:16px}select{padding:10px;border-radius:10px;font-size:16px}
 .small{color:#555;font-size:14px}</style></head><body><main>
 <h1>Capacitación Cobranza<br>Banco Azteca</h1>
-<div class="card"><h2>Cuestionario</h2><p class="small">20 preguntas de escalas, productos, canales y objeciones. Responde y al final ves tu calificación.</p>
+<nav style="text-align:center;margin:10px 0">
+<button onclick="ver('secCuestionario')">📝 Cuestionario</button>
+<button class="alt" onclick="ver('secLlamada')">📞 Llamada de prueba</button>
+<button onclick="ver('secAudios')">🔊 Ejemplos de audio</button>
+<button onclick="ver('secEscalas')">📋 Escalas</button></nav>
+<div class="card" id="secCuestionario"><h2>Cuestionario</h2><p class="small">20 preguntas de escalas, productos, canales y objeciones. Responde y al final ves tu calificación.</p>
 <div id="quiz"></div><button onclick="calificar()">Calificar</button> <span id="score"></span></div>
-<div class="card"><h2>Simulador de llamadas en tiempo real</h2>
+<div class="card" id="secLlamada" style="display:none"><h2>Llamada de prueba</h2>
 <p class="small">Elige tu rol. La voz usa el TTS del navegador (español) y el micrófono usa reconocimiento de voz si tu navegador lo permite (Chrome). También puedes escribir.</p>
 <label>Tu rol: <select id="rol"><option value="gestor">Yo soy el gestor (el simulador es el deudor)</option>
 <option value="deudor">Yo soy el deudor (el simulador es el gestor)</option></select></label>
@@ -39,7 +44,12 @@ input[type=text]{width:70%;padding:11px;border-radius:10px;border:1px solid #aaa
 <button onclick="colgar()" style="background:#c62828;font-size:19px;padding:16px 28px;border-radius:50px">📵 Colgar</button></p>
 <p><button onclick="microLlamada()" id="btnHablar">🎙 Hablar</button>
 <label style="color:#fff"><input type="checkbox" id="manosLibres" checked> Manos libres (escucha automática)</label></p></div>
-<div class="card"><h2>Escalas de negociación</h2><ol>
+<div class="card" id="secAudios" style="display:none"><h2>Ejemplos de audio</h2>
+<p class="small">Escucha cómo suenan las voces y las frases clave con la voz natural de Gemini (usa tu key guardada). Elige la voz en la sección Llamada de prueba o aquí:</p>
+<p><label>Voz: <select id="vozAudio"><option value="Kore">Kore (mujer)</option><option value="Aoede">Aoede (mujer)</option>
+<option value="Puck">Puck (hombre)</option><option value="Charon">Charon (hombre grave)</option><option value="Fenrir">Fenrir (hombre)</option></select></label></p>
+<div id="listaAudios"></div></div>
+<div class="card" id="secEscalas" style="display:none"><h2>Escalas de negociación</h2><ol>
 <li>Saldo total hoy</li><li>Pago único con descuento máximo de morarios</li>
 <li>Plan semanal: inicial 25%, semanal mínimo $1,500, empezar alto</li>
 <li>RMD del artículo (Italika, telefonía, consumo)</li>
@@ -207,5 +217,33 @@ document.getElementById('subtitulo').textContent=t;
 hablar(t,()=>{if(enLlamada&&document.getElementById('manosLibres').checked)microLlamada()})}
 catch(e){document.getElementById('subtitulo').textContent='Error de IA: '+e.message}}
 
-speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices();
+
+function ver(id){['secCuestionario','secLlamada','secAudios','secEscalas'].forEach(x=>document.getElementById(x).style.display=x===id?'':'none');window.scrollTo(0,0)}
+const ejemplos=[
+["Abordaje del gestor","Buenas tardes, ¿tengo el gusto de hablar con el señor Martínez? ¿Es usted? Le llamo del Área Legal de Banco Azteca, referente al adeudo que presenta con el banco. ¿Cuál fue el motivo del atraso?"],
+["Objeción: no tengo dinero","Mire, ahorita de plano no tengo dinero. Luego pago, en estos días le deposito algo, se lo prometo."],
+["Negociación por escalas","Entiendo. Su saldo total es de dieciocho mil cuatrocientos pesos. Si hoy liquida, le aplico el descuento máximo de morarios y queda en once mil novecientos, pago inmediato. ¿Lo cubre hoy o armamos plan semanal?"],
+["Objeción: ya pagué","¿Otra vez? Yo ya pagué la semana pasada en el Seven Eleven, como ochocientos pesos. No sé por qué me siguen llamando."],
+["Cierre amarrado","Entonces quedamos: hoy antes de las seis deposita por Paga Fácil con su Cliente Único y me manda el ticket. Paso su compromiso a confirmación con mi team leader. ¿Correcto?"],
+["Deudor Italika","La moto ya no la puedo pagar, me quedé sin trabajo. ¿Y si mejor la devuelvo? ¿Qué papeles tengo que llevar?"]];
+let la=document.getElementById('listaAudios');
+ejemplos.forEach(e=>{let p=document.createElement('p');let b=document.createElement('button');b.textContent='▶ '+e[0];
+b.onclick=()=>{document.getElementById('vozIA').value=document.getElementById('vozAudio').value;hablar(e[1])};
+p.appendChild(b);let sp=document.createElement('span');sp.className='small';sp.textContent=' '+e[1];p.appendChild(sp);la.appendChild(p)});
+
+speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>
+function ver(id){['secCuestionario','secLlamada','secAudios','secEscalas'].forEach(x=>document.getElementById(x).style.display=x===id?'':'none');window.scrollTo(0,0)}
+const ejemplos=[
+["Abordaje del gestor","Buenas tardes, ¿tengo el gusto de hablar con el señor Martínez? ¿Es usted? Le llamo del Área Legal de Banco Azteca, referente al adeudo que presenta con el banco. ¿Cuál fue el motivo del atraso?"],
+["Objeción: no tengo dinero","Mire, ahorita de plano no tengo dinero. Luego pago, en estos días le deposito algo, se lo prometo."],
+["Negociación por escalas","Entiendo. Su saldo total es de dieciocho mil cuatrocientos pesos. Si hoy liquida, le aplico el descuento máximo de morarios y queda en once mil novecientos, pago inmediato. ¿Lo cubre hoy o armamos plan semanal?"],
+["Objeción: ya pagué","¿Otra vez? Yo ya pagué la semana pasada en el Seven Eleven, como ochocientos pesos. No sé por qué me siguen llamando."],
+["Cierre amarrado","Entonces quedamos: hoy antes de las seis deposita por Paga Fácil con su Cliente Único y me manda el ticket. Paso su compromiso a confirmación con mi team leader. ¿Correcto?"],
+["Deudor Italika","La moto ya no la puedo pagar, me quedé sin trabajo. ¿Y si mejor la devuelvo? ¿Qué papeles tengo que llevar?"]];
+let la=document.getElementById('listaAudios');
+ejemplos.forEach(e=>{let p=document.createElement('p');let b=document.createElement('button');b.textContent='▶ '+e[0];
+b.onclick=()=>{document.getElementById('vozIA').value=document.getElementById('vozAudio').value;hablar(e[1])};
+p.appendChild(b);let sp=document.createElement('span');sp.className='small';sp.textContent=' '+e[1];p.appendChild(sp);la.appendChild(p)});
+
+speechSynthesis.getVoices();
 </script></body></html>
