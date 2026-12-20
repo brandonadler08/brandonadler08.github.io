@@ -17,7 +17,7 @@ input[type=text]{width:70%;padding:11px;border-radius:10px;border:1px solid #aaa
 <option value="deudor">Yo soy el deudor (el simulador es el gestor)</option></select></label>
 <label> Caso: <select id="caso"><option value="0">Consumo, 12 semanas de atraso</option><option value="1">Italika, no puede pagar</option>
 <option value="2">Telefonía, dice que ya pagó</option><option value="3">TOR, plan de pagos roto</option></select></label>
-<p><button onclick="iniciar()">Iniciar llamada</button><button class="alt" onclick="terminar()">Terminar y evaluar</button>
+<p><button onclick="abrirLlamada()">📞 Iniciar llamada</button><button class="alt" onclick="terminar()">Terminar y evaluar</button>
 <label><input type="checkbox" id="voz" checked> Voz</label></p>
 <div id="chat"></div>
 <p><input type="text" id="txt" placeholder="Escribe tu respuesta..." onkeydown="if(event.key==='Enter')enviar()">
@@ -27,6 +27,15 @@ input[type=text]{width:70%;padding:11px;border-radius:10px;border:1px solid #aaa
 <p class="small">Pega tu API key de Gemini (gratis en Google AI Studio). Se guarda solo en tu navegador, nunca se sube a GitHub. Con la key puesta, el simulador deja el guion fijo y conversa de verdad: el deudor reacciona a tu negociación y al terminar la IA evalúa tu llamada.</p>
 <p><input type="password" id="apikey" placeholder="API key de Gemini" autocomplete="off" style="width:60%;padding:11px;border-radius:10px;border:1px solid #aaa;font-size:16px">
 <button class="alt" onclick="guardarKey()">Guardar key</button><button onclick="probarKey()">Probar key</button><button onclick="borrarKey()">Borrar key</button> <span id="keyok" class="small"></span></p></div>
+<div id="pantallaLlamada" style="display:none;position:fixed;inset:0;background:linear-gradient(180deg,#0a2f5e,#061a36);color:#fff;z-index:99;text-align:center;padding:40px 16px">
+<div style="width:110px;height:110px;border-radius:50%;background:#c9a227;color:#0a2f5e;font-size:52px;line-height:110px;margin:20px auto" id="avatarLlamada">👤</div>
+<h2 id="nombreLlamada" style="color:#fff">Deudor</h2><p id="estadoLlamada">Llamando…</p><p id="timerLlamada" style="font-size:22px">00:00</p>
+<div id="onda" style="font-size:28px;letter-spacing:4px;height:40px"></div>
+<p id="subtitulo" style="max-width:640px;margin:14px auto;background:rgba(255,255,255,.12);border-radius:12px;padding:12px;min-height:48px"></p>
+<p><button class="alt" id="btnContestar" onclick="contestar()" style="font-size:19px;padding:16px 28px;border-radius:50px">📞 Contestar</button>
+<button onclick="colgar()" style="background:#c62828;font-size:19px;padding:16px 28px;border-radius:50px">📵 Colgar</button></p>
+<p><button onclick="microLlamada()" id="btnHablar">🎙 Hablar</button>
+<label style="color:#fff"><input type="checkbox" id="manosLibres" checked> Manos libres (escucha automática)</label></p></div>
 <div class="card"><h2>Escalas de negociación</h2><ol>
 <li>Saldo total hoy</li><li>Pago único con descuento máximo de morarios</li>
 <li>Plan semanal: inicial 25%, semanal mínimo $1,500, empezar alto</li>
@@ -70,15 +79,22 @@ obj:["Pagué en el 7-Eleven, como ochocientos pesos, creo que el martes.","No gu
 {deudor:"Sí, tengo plan de pagos pero este mes no pude, me atrasé con la tarjeta.",
 obj:["¿Se rompió mi convenio? ¿Qué pasa ahora?","Solo puedo dar mil pesos esta semana.","¿Puedo pagar por Paga Fácil? Mándeme la liga.","Listo, hoy deposito y le mando el comprobante."]}];
 let paso=0,activo=false,registro=[];
-function hablar(t){if(!document.getElementById('voz').checked)return;speechSynthesis.cancel();
-let u=new SpeechSynthesisUtterance(t);u.lang='es-MX';let v=speechSynthesis.getVoices().find(v=>v.lang.startsWith('es'));if(v)u.voice=v;speechSynthesis.speak(u)}
+function mejorVoz(){let vs=speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith('es'));
+let pref=['google español','sabina','dalia','paulina','monica','mónica','luciana','elena','microsoft'];
+for(let p of pref){let v=vs.find(v=>v.name.toLowerCase().includes(p));if(v)return v}return vs[0]}
+function hablar(t,alTerminar){if(!document.getElementById('voz').checked){if(alTerminar)alTerminar();return}
+speechSynthesis.cancel();let frases=t.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[t];let i=0;
+function siguiente(){if(i>=frases.length){if(alTerminar)alTerminar();return}
+let u=new SpeechSynthesisUtterance(frases[i++].trim());u.lang='es-MX';let v=mejorVoz();if(v)u.voice=v;
+u.rate=0.98;u.pitch=1.02;u.onend=()=>setTimeout(siguiente,180);u.onerror=()=>setTimeout(siguiente,180);speechSynthesis.speak(u)}
+siguiente()}
 function msg(t,clase){let d=document.createElement('div');d.className='msg '+clase;d.textContent=t;let c=document.getElementById('chat');c.appendChild(d);c.scrollTop=c.scrollHeight;registro.push(clase+': '+t)}
 function iniciar(){paso=0;activo=true;registro=[];document.getElementById('chat').innerHTML='';document.getElementById('eval').textContent='';
 let rol=document.getElementById('rol').value,c=casos[+document.getElementById('caso').value];
 historialIA=[];promptIA=(rol==='gestor'?personas[+document.getElementById('caso').value]:promptGestor)+" Responde SOLO como tu personaje en la llamada, en español mexicano, máximo 3 frases por turno, sin acotaciones ni asteriscos. No rompas el personaje.";
 let t=rol==='gestor'?c.deudor:"Buenas tardes, ¿tengo el gusto de hablar con el titular? ¿Es usted? Le llamo del Área Legal de Banco Azteca referente al adeudo que presenta. ¿Cuál fue el motivo del atraso?";
 msg(t,'bot');hablar(t)}
-function enviar(){let i=document.getElementById('txt');if(!i.value.trim()||!activo)return;let v=i.value;msg(v,'yo');i.value='';if(localStorage.getItem('gemini_key'))responderIA(v);else setTimeout(responder,600)}
+function enviar(){let i=document.getElementById('txt');if(!i.value.trim()||!activo)return;let v=i.value;msg(v,'yo');i.value='';responderIA(v)}
 function responder(){let rol=document.getElementById('rol').value,c=casos[+document.getElementById('caso').value];let t;
 if(rol==='gestor'){t=paso<c.obj.length?c.obj[paso++]:"Quedamos entonces. Gracias por su tiempo."}
 else{const guion=["Entiendo. Su saldo total hoy es el que marca su cuenta; si no puede liquidar, le ofrezco pago único con descuento máximo de morarios, pago inmediato hoy. ¿Lo cubre hoy o armamos plan semanal?",
@@ -98,7 +114,7 @@ let puntos=[['saldo total o total hoy',/total/],['descuento de morarios',/morari
 ['ticket o comprobante',/ticket|comprobante/],['cliente único o SPEI',/cliente único|cliente unico|spei/],['confirmación team leader',/team leader|supervisor/]];
 let html='<b>Evaluación de la llamada:</b><br>'+puntos.map(p=>(p[1].test(txt)?'✓ ':'✗ Faltó: ')+p[0]).join('<br>');
 document.getElementById('eval').innerHTML=html;
-if(localStorage.getItem('gemini_key')&&historialIA.length>1){
+if(historialIA.length>1){
 gemini('Eres supervisor de cobranza Banco Azteca. Evalúa la llamada del gestor: escalas de negociación, sondeo, manejo de objeciones, cierre con monto/fecha/hora/canal, CU, ticket, confirmación con team leader. Da calificación de 0 a 10, 3 aciertos y 3 mejoras concretas, breve.',
 [{role:'user',parts:[{text:registro.join('\n')}]}]).then(t=>{document.getElementById('eval').innerHTML+='<br><br><b>Evaluación IA:</b><br>'+t.replace(/\n/g,'<br>')}).catch(e=>{})}}
 
@@ -110,7 +126,7 @@ s.textContent='Probando key...';try{await gemini('Responde solo: OK',[{role:'use
 catch(e){s.textContent='La key no jaló: '+e.message}}
 if(localStorage.getItem('gemini_key'))document.getElementById('keyok').textContent='Key guardada en este navegador ✓';
 async function gemini(textoSistema,historial){
- let k=localStorage.getItem('gemini_key');if(!k)return null;
+ let k=localStorage.getItem('gemini_key');
  let body={systemInstruction:{parts:[{text:textoSistema}]},contents:historial,generationConfig:{maxOutputTokens:300}};
  let r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
  {method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify(body)});
@@ -123,5 +139,39 @@ const personas=[
 "Eres un deudor con Tarjeta Oro (TOR) de Banco Azteca, plan de pagos roto, saldo $24,500. Este mes no pudiste, solo tienes $1,000 esta semana. Preguntas si se rompió tu convenio y si puedes pagar por Paga Fácil."];
 const promptGestor="Eres un gestor experto del Área Legal de Banco Azteca en llamada de cobranza. Sigues las escalas: saldo total hoy, pago único con descuento máximo de morarios, plan semanal (inicial 25%, semanal mínimo $1,500, empezar alto), RMD si aplica, pago parcial arriba de $1,500 o 20%. Sondeas motivo de atraso, manejas objeciones sin discutir, cierras con monto, fecha, hora y canal, entregas CU, pides ticket y confirmas con team leader. Hablas como mexicano, firme y respetuoso, respuestas cortas de llamada real.";
 
-speechSynthesis.getVoices();
+
+let timerInt=null,segundos=0,ondaInt=null,enLlamada=false;
+function tono(){try{let ctx=new (window.AudioContext||window.webkitAudioContext)();let o=ctx.createOscillator(),g=ctx.createGain();
+o.frequency.value=440;g.gain.value=0.04;o.connect(g);g.connect(ctx.destination);o.start();setTimeout(()=>o.stop(),900)}catch(e){}}
+function abrirLlamada(){let rol=document.getElementById('rol').value;
+document.getElementById('nombreLlamada').textContent=rol==='gestor'?'Deudor Banco Azteca':'Área Legal Banco Azteca';
+document.getElementById('avatarLlamada').textContent=rol==='gestor'?'🧑':'🏦';
+document.getElementById('estadoLlamada').textContent='Llamada entrante…';
+document.getElementById('btnContestar').style.display='';
+document.getElementById('pantallaLlamada').style.display='block';tono();setTimeout(tono,1400)}
+function contestar(){document.getElementById('btnContestar').style.display='none';
+document.getElementById('estadoLlamada').textContent='En llamada';enLlamada=true;segundos=0;
+clearInterval(timerInt);timerInt=setInterval(()=>{segundos++;let m=String(Math.floor(segundos/60)).padStart(2,'0'),ss=String(segundos%60).padStart(2,'0');
+document.getElementById('timerLlamada').textContent=m+':'+ss},1000);
+ondaInt=setInterval(()=>{document.getElementById('onda').textContent=Array.from({length:18},()=>'▂▃▅▇'[Math.floor(Math.random()*4)]).join('')},180);
+iniciar();let ultimo=registro[registro.length-1]||'';
+document.getElementById('subtitulo').textContent=ultimo.replace('bot: ','');
+speechSynthesis.cancel();hablar(ultimo.replace('bot: ',''),()=>{if(enLlamada&&document.getElementById('manosLibres').checked)microLlamada()})}
+function colgar(){enLlamada=false;clearInterval(timerInt);clearInterval(ondaInt);speechSynthesis.cancel();
+document.getElementById('pantallaLlamada').style.display='none';terminar()}
+function microLlamada(){let R=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!R){document.getElementById('subtitulo').textContent='Tu navegador no permite micrófono; cuelga y escribe en el chat.';return}
+document.getElementById('estadoLlamada').textContent='Escuchando… habla ahora';
+let r=new R();r.lang='es-MX';r.interimResults=false;
+r.onresult=e=>{let v=e.results[0][0].transcript;document.getElementById('subtitulo').textContent='Tú: '+v;msg(v,'yo');
+document.getElementById('estadoLlamada').textContent='En llamada';responderIALlamada(v)};
+r.onerror=()=>{document.getElementById('estadoLlamada').textContent='En llamada (toca Hablar para intentar de nuevo)'};
+r.start()}
+async function responderIALlamada(v){historialIA.push({role:'user',parts:[{text:v}]});
+try{let t=await gemini(promptIA,historialIA);historialIA.push({role:'model',parts:[{text:t}]});msg(t,'bot');
+document.getElementById('subtitulo').textContent=t;
+hablar(t,()=>{if(enLlamada&&document.getElementById('manosLibres').checked)microLlamada()})}
+catch(e){document.getElementById('subtitulo').textContent='Error de IA: '+e.message}}
+
+speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices();
 </script></body></html>
