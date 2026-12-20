@@ -175,9 +175,11 @@ async function hablarIA(t){
  let sono=false;
  for(let p of promesas){let blob=await p;if(!blob)continue;sono=true;
   indicador('hablando','🟢 Hablando…');
-  if(audioActual)audioActual.pause();
-  audioActual=new Audio(URL.createObjectURL(blob));
-  await new Promise(res=>{audioActual.onended=res;audioActual.onerror=res;audioActual.play().catch(res)})}
+  if(!audioActual)audioActual=new Audio();
+  audioActual.pause();audioActual.src=URL.createObjectURL(blob);
+  let okPlay=await new Promise(res=>{audioActual.onended=()=>res(true);audioActual.onerror=()=>res(false);
+   let p=audioActual.play();if(p)p.catch(()=>res(false))});
+  if(!okPlay){indicador('','');return false}}
  indicador('','');
  return sono}
 
@@ -190,7 +192,10 @@ document.getElementById('avatarLlamada').textContent=rol==='gestor'?'🧑':'🏦
 document.getElementById('estadoLlamada').textContent='Llamada entrante…';
 document.getElementById('btnContestar').style.display='';
 document.getElementById('pantallaLlamada').style.display='block';tono();setTimeout(tono,1400)}
-function contestar(){document.getElementById('btnContestar').style.display='none';
+function contestar(){try{if(!audioActual)audioActual=new Audio();
+audioActual.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+audioActual.play().catch(()=>{})}catch(e){}
+document.getElementById('btnContestar').style.display='none';
 document.getElementById('estadoLlamada').textContent='En llamada';enLlamada=true;segundos=0;
 clearInterval(timerInt);timerInt=setInterval(()=>{segundos++;let m=String(Math.floor(segundos/60)).padStart(2,'0'),ss=String(segundos%60).padStart(2,'0');
 document.getElementById('timerLlamada').textContent=m+':'+ss},1000);
