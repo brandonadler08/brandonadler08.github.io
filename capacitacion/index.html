@@ -100,20 +100,22 @@ let paso=0,activo=false,registro=[];
 function mejorVoz(){let vs=speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith('es'));
 let pref=['google español','sabina','dalia','paulina','monica','mónica','luciana','elena','microsoft'];
 for(let p of pref){let v=vs.find(v=>v.name.toLowerCase().includes(p));if(v)return v}return vs[0]}
+let hablarToken=0;
 function hablar(t,alTerminar){if(!document.getElementById('voz').checked){if(alTerminar)alTerminar();return}
-speechSynthesis.cancel();hablarIA(t).then(ok=>{if(ok){if(alTerminar)alTerminar();return}hablarNavegador(t,alTerminar)});return}
-function hablarNavegador(t,alTerminar){
+const miToken=++hablarToken;speechSynthesis.cancel();if(audioActual)audioActual.pause();
+hablarIA(t,miToken).then(ok=>{if(miToken!==hablarToken)return;if(ok){if(alTerminar)alTerminar();return}hablarNavegador(t,alTerminar,miToken)});return}
+function hablarNavegador(t,alTerminar,miToken){
 speechSynthesis.cancel();let frases=t.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[t];let i=0;
-function siguiente(){if(i>=frases.length){if(alTerminar)alTerminar();return}
+function siguiente(){if(miToken!==hablarToken)return;if(i>=frases.length){if(alTerminar)alTerminar();return}
 let u=new SpeechSynthesisUtterance(frases[i++].trim());u.lang='es-MX';let v=mejorVoz();if(v)u.voice=v;
 u.rate=0.98;u.pitch=1.02;u.onend=()=>setTimeout(siguiente,180);u.onerror=()=>setTimeout(siguiente,180);speechSynthesis.speak(u)}
 siguiente()}
 function msg(t,clase){let d=document.createElement('div');d.className='msg '+clase;d.textContent=t;let c=document.getElementById('chat');c.appendChild(d);c.scrollTop=c.scrollHeight;registro.push(clase+': '+t)}
-function iniciar(){paso=0;activo=true;registro=[];document.getElementById('chat').innerHTML='';document.getElementById('eval').textContent='';
+function iniciar(noHablar){paso=0;activo=true;registro=[];document.getElementById('chat').innerHTML='';document.getElementById('eval').textContent='';
 let rol=document.getElementById('rol').value,c=casos[+document.getElementById('caso').value];
 historialIA=[];promptIA=(rol==='gestor'?personas[+document.getElementById('caso').value]:promptGestor)+" Responde SOLO como tu personaje en la llamada, en español mexicano, máximo 2 frases cortas por turno, sin acotaciones ni asteriscos. No rompas el personaje.";
 let t=rol==='gestor'?c.deudor:"Buenas tardes, ¿tengo el gusto de hablar con el titular? ¿Es usted? Le llamo del Área Legal de Banco Azteca referente al adeudo que presenta. ¿Cuál fue el motivo del atraso?";
-msg(t,'bot');hablar(t)}
+msg(t,'bot');if(!noHablar)hablar(t)}
 function enviar(){let i=document.getElementById('txt');if(!i.value.trim()||!activo)return;let v=i.value;msg(v,'yo');i.value='';responderIA(v)}
 function responder(){let rol=document.getElementById('rol').value,c=casos[+document.getElementById('caso').value];let t;
 if(rol==='gestor'){t=paso<c.obj.length?c.obj[paso++]:"Quedamos entonces. Gracias por su tiempo."}
@@ -187,11 +189,11 @@ async function ttsFrase(t){
    localStorage.setItem('modelo_tts',modelo);return pcmAWav(parte.inlineData.data)}catch(e){continue}}
  return null}
 
-async function hablarIA(t){
+async function hablarIA(t,miToken){
  let frases=t.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[t];
  let promesas=frases.map(f=>ttsFrase(f.trim()));
  let sono=false;
- for(let p of promesas){let blob=await p;if(!blob)continue;sono=true;
+ for(let p of promesas){let blob=await p;if(miToken!==hablarToken)return true;if(!blob)continue;sono=true;
   indicador('hablando','🟢 Hablando…');
   if(!audioActual)audioActual=new Audio();
   audioActual.pause();audioActual.src=URL.createObjectURL(blob);
@@ -218,10 +220,10 @@ document.getElementById('estadoLlamada').textContent='En llamada';enLlamada=true
 clearInterval(timerInt);timerInt=setInterval(()=>{segundos++;let m=String(Math.floor(segundos/60)).padStart(2,'0'),ss=String(segundos%60).padStart(2,'0');
 document.getElementById('timerLlamada').textContent=m+':'+ss},1000);
 ondaInt=setInterval(()=>{document.getElementById('onda').textContent=Array.from({length:18},()=>'▂▃▅▇'[Math.floor(Math.random()*4)]).join('')},180);
-iniciar();let ultimo=registro[registro.length-1]||'';
+iniciar(true);let ultimo=registro[registro.length-1]||'';
 document.getElementById('subtitulo').textContent=ultimo.replace('bot: ','');
 speechSynthesis.cancel();hablar(ultimo.replace('bot: ',''),()=>{if(enLlamada&&document.getElementById('manosLibres').checked)microLlamada()})}
-function colgar(){enLlamada=false;clearInterval(timerInt);clearInterval(ondaInt);speechSynthesis.cancel();if(audioActual)audioActual.pause();
+function colgar(){enLlamada=false;hablarToken++;clearInterval(timerInt);clearInterval(ondaInt);speechSynthesis.cancel();if(audioActual)audioActual.pause();
 document.getElementById('pantallaLlamada').style.display='none';terminar()}
 function microLlamada(){let R=window.SpeechRecognition||window.webkitSpeechRecognition;
 let caja=document.getElementById('loQueDigo');
