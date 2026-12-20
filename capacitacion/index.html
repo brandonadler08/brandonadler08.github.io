@@ -1,0 +1,94 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capacitación Cobranza Banco Azteca</title>
+<style>body{font-family:system-ui,sans-serif;margin:0;background:#0a2f5e;color:#222}main{max-width:860px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:14px;padding:18px;margin:14px 0}h1{color:#fff;text-align:center}h2{color:#0a2f5e;margin-top:0}
+button{background:#0a2f5e;color:#fff;border:0;border-radius:10px;padding:11px 16px;font-size:16px;cursor:pointer;margin:4px}
+button.alt{background:#c9a227;color:#111}.opt{display:block;width:100%;text-align:left;background:#eef2f8;color:#222}
+.opt.ok{background:#c8e6c9}.opt.bad{background:#ffcdd2}#chat{height:320px;overflow:auto;border:1px solid #ccc;border-radius:10px;padding:10px;background:#f7f9fc}
+.msg{margin:8px 0;padding:9px 12px;border-radius:12px;max-width:85%}.bot{background:#e3ecfa}.yo{background:#fff3cd;margin-left:auto}
+input[type=text]{width:70%;padding:11px;border-radius:10px;border:1px solid #aaa;font-size:16px}select{padding:10px;border-radius:10px;font-size:16px}
+.small{color:#555;font-size:14px}</style></head><body><main>
+<h1>Capacitación Cobranza<br>Banco Azteca</h1>
+<div class="card"><h2>Cuestionario</h2><p class="small">20 preguntas de escalas, productos, canales y objeciones. Responde y al final ves tu calificación.</p>
+<div id="quiz"></div><button onclick="calificar()">Calificar</button> <span id="score"></span></div>
+<div class="card"><h2>Simulador de llamadas en tiempo real</h2>
+<p class="small">Elige tu rol. La voz usa el TTS del navegador (español) y el micrófono usa reconocimiento de voz si tu navegador lo permite (Chrome). También puedes escribir.</p>
+<label>Tu rol: <select id="rol"><option value="gestor">Yo soy el gestor (el simulador es el deudor)</option>
+<option value="deudor">Yo soy el deudor (el simulador es el gestor)</option></select></label>
+<label> Caso: <select id="caso"><option value="0">Consumo, 12 semanas de atraso</option><option value="1">Italika, no puede pagar</option>
+<option value="2">Telefonía, dice que ya pagó</option><option value="3">TOR, plan de pagos roto</option></select></label>
+<p><button onclick="iniciar()">Iniciar llamada</button><button class="alt" onclick="terminar()">Terminar y evaluar</button>
+<label><input type="checkbox" id="voz" checked> Voz</label></p>
+<div id="chat"></div>
+<p><input type="text" id="txt" placeholder="Escribe tu respuesta..." onkeydown="if(event.key==='Enter')enviar()">
+<button onclick="enviar()">Enviar</button><button class="alt" onclick="micro()">🎙 Hablar</button></p>
+<p id="eval" class="small"></p></div>
+<div class="card"><h2>Escalas de negociación</h2><ol>
+<li>Saldo total hoy</li><li>Pago único con descuento máximo de morarios</li>
+<li>Plan semanal: inicial 25%, semanal mínimo $1,500, empezar alto</li>
+<li>RMD del artículo (Italika, telefonía, consumo)</li>
+<li>Pago parcial arriba de $1,500 o 20% del adeudo</li></ol>
+<p class="small">Cierre: monto, fecha, hora y canal confirmados en voz alta, CU o SPEI, ticket antes de tu salida y confirmación con team leader.</p></div>
+</main><script>
+const Q=[
+["¿Cuál es la primera escala de negociación?",["Pago parcial","Saldo total hoy","Plan semanal","RMD"],1],
+["El pago único ofrece:",["Descuento de capital","Descuento máximo de morarios","Cero intereses siempre","Quita total"],1],
+["El plan semanal arranca con inicial de:",["10%","15%","25% del adeudo","50%"],2],
+["El pago semanal mínimo del plan es:",["$500","$1,000","$1,500","$2,000"],2],
+["El pago parcial mínimo es:",["$200","Arriba de $1,500 o 20% del adeudo","Lo que traiga","$5,000"],1],
+["¿En qué productos aplica RMD?",["TOR e hipotecario","Italika, telefonía y consumo","Nómina","Auto"],1],
+["La mercancía RMD debe cubrir mínimo:",["30% del capital","50%","70% del saldo capital","10%"],2],
+["Renovación y reestructura van:",["Con descuento total","Sin beneficios: total, 50/50 o 30% + 10% semanal","Solo RMD","Con quita"],1],
+["Hipotecario y auto:",["Negocian por mesa","No negocian por mesa, saldo total","RMD","Plan libre"],1],
+["El primer número del Cliente Único significa:",["Sucursal","Canal","País: 1 = México","Folio"],2],
+["Al cerrar siempre entregas:",["Solo el monto","CU o SPEI, monto, fecha, método y ticket","Tu WhatsApp personal","Nada"],1],
+["Toda negociación cerrada se confirma con:",["El vecino","Team leader o supervisor","Nadie","La sucursal"],1],
+["Paga Fácil pide:",["RFC y CURP","Nombre sin acentos, fecha de nacimiento y últimos 4 del CU","Contraseña bancaria","NIP"],1],
+["En 7-Eleven los depósitos son de:",["$500","$3,000, máximo $9,000 por cliente","Sin límite","$100"],1],
+["Alnova puede bonificar morarios hasta:",["10%","50%","100% en una exhibición o 90% en 1 a 4","Nada"],2],
+["El plan de pagos se amarra con:",["Un apretón","Pagaré electrónico firmado por SMS o correo","Solo la gestión","Un audio"],1],
+["Ante 'luego pago' respondes:",["Está bien","Fecha exacta y monto, con alternativa cerrada","Cuelgas","Bajas al parcial"],1],
+["A un tercero nunca le revelas:",["Tu nombre","Monto ni detalle de la deuda","El teléfono del área","El horario"],1],
+["Las alternativas TOR se consultan en:",["SCL demandas","Smart Cobranza, liquidación tradicional","La app del cliente","Paga Fácil"],1],
+["Si el deudor incumple la promesa:",["Empiezas de cero","Llamas el mismo día y cobras la promesa incumplida","Esperas un mes","Lo bloqueas"],1]];
+let quiz=document.getElementById('quiz');
+Q.forEach((q,i)=>{let d=document.createElement('div');d.innerHTML='<p><b>'+(i+1)+'. '+q[0]+'</b></p>';
+q[1].forEach((o,j)=>{let b=document.createElement('button');b.className='opt';b.textContent=o;b.onclick=()=>{d.querySelectorAll('.opt').forEach(x=>x.style.outline='');b.style.outline='3px solid #0a2f5e';d.dataset.sel=j};d.appendChild(b)});quiz.appendChild(d)});
+function calificar(){let ok=0;[...quiz.children].forEach((d,i)=>{let s=+d.dataset.sel;d.querySelectorAll('.opt').forEach((b,j)=>{b.classList.remove('ok','bad');if(j===Q[i][2])b.classList.add('ok');else if(j===s)b.classList.add('bad')});if(s===Q[i][2])ok++});
+document.getElementById('score').textContent='Calificación: '+ok+' / '+Q.length+(ok>=16?' - Aprobado':' - Repasa el manual y reintenta');}
+const casos=[
+{deudor:"Buenas tardes... sí, soy yo. Mire, ahorita no tengo dinero, luego pago, en estos días le deposito algo.",
+obj:["Es que me cobran puro interés, ya debo más de lo que saqué.","¿Y si le doy quinientos pesos ahorita y ya?","No tengo tarjeta, no sé pagar por la aplicación.","Está bien, ¿cuánto sería el pago único con descuento y a qué hora lo deposito?"]},
+{deudor:"Sí, soy yo. La moto ya no la puedo pagar, me quedé sin trabajo la semana pasada.",
+obj:["¿Y si mejor devuelvo la moto? ¿Cómo sería eso?","No tengo ni para el enganche del plan.","¿La puedo llevar el sábado? ¿Qué papeles llevo?","Órale, quedamos el sábado en sucursal. ¿A qué hora?"]},
+{deudor:"¿Otra vez? Yo ya pagué la semana pasada, no sé por qué me siguen llamando.",
+obj:["Pagué en el 7-Eleven, como ochocientos pesos, creo que el martes.","No guardé el ticket, se me perdió.","Bueno, ¿cuánto falta entonces? ¿Lo pago hoy mismo?","Va, hoy antes de las seis le mando el ticket. ¿A qué número?"]},
+{deudor:"Sí, tengo plan de pagos pero este mes no pude, me atrasé con la tarjeta.",
+obj:["¿Se rompió mi convenio? ¿Qué pasa ahora?","Solo puedo dar mil pesos esta semana.","¿Puedo pagar por Paga Fácil? Mándeme la liga.","Listo, hoy deposito y le mando el comprobante."]}];
+let paso=0,activo=false,registro=[];
+function hablar(t){if(!document.getElementById('voz').checked)return;speechSynthesis.cancel();
+let u=new SpeechSynthesisUtterance(t);u.lang='es-MX';let v=speechSynthesis.getVoices().find(v=>v.lang.startsWith('es'));if(v)u.voice=v;speechSynthesis.speak(u)}
+function msg(t,clase){let d=document.createElement('div');d.className='msg '+clase;d.textContent=t;let c=document.getElementById('chat');c.appendChild(d);c.scrollTop=c.scrollHeight;registro.push(clase+': '+t)}
+function iniciar(){paso=0;activo=true;registro=[];document.getElementById('chat').innerHTML='';document.getElementById('eval').textContent='';
+let rol=document.getElementById('rol').value,c=casos[+document.getElementById('caso').value];
+let t=rol==='gestor'?c.deudor:"Buenas tardes, ¿tengo el gusto de hablar con el titular? ¿Es usted? Le llamo del Área Legal de Banco Azteca referente al adeudo que presenta. ¿Cuál fue el motivo del atraso?";
+msg(t,'bot');hablar(t)}
+function enviar(){let i=document.getElementById('txt');if(!i.value.trim()||!activo)return;msg(i.value,'yo');i.value='';setTimeout(responder,600)}
+function responder(){let rol=document.getElementById('rol').value,c=casos[+document.getElementById('caso').value];let t;
+if(rol==='gestor'){t=paso<c.obj.length?c.obj[paso++]:"Quedamos entonces. Gracias por su tiempo."}
+else{const guion=["Entiendo. Su saldo total hoy es el que marca su cuenta; si no puede liquidar, le ofrezco pago único con descuento máximo de morarios, pago inmediato hoy. ¿Lo cubre hoy o armamos plan semanal?",
+"El plan arranca con 25% de inicial y semanal mínimo de mil quinientos, empezando con el plan más alto. ¿Cuánto puede depositar hoy de inicial?",
+"Perfecto. Le entrego su Cliente Único, monto, fecha y canal: puede pagar por Paga Fácil, app, sucursal o 7-Eleven. Necesito su ticket antes de mi horario de salida.",
+"Cerramos: monto, fecha, hora y canal confirmados. Paso su compromiso a confirmación con mi team leader y le llamo para verificar que se reflejó. ¿Correcto?"];
+t=guion[Math.min(paso++,guion.length-1)]}
+msg(t,'bot');hablar(t)}
+function micro(){let R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){alert('Tu navegador no permite micrófono aquí; escribe tu respuesta.');return}
+let r=new R();r.lang='es-MX';r.onresult=e=>{document.getElementById('txt').value=e.results[0][0].transcript;enviar()};r.start()}
+function terminar(){activo=false;speechSynthesis.cancel();let txt=registro.join(' ').toLowerCase();
+let puntos=[['saldo total o total hoy',/total/],['descuento de morarios',/morario|descuento/],['plan semanal o inicial 25%',/plan|inicial|25/],
+['fecha u hora de pago',/hoy|mañana|hora|antes de/],['canal de pago',/paga fácil|paga facil|sucursal|7-eleven|app|spei/],
+['ticket o comprobante',/ticket|comprobante/],['cliente único o SPEI',/cliente único|cliente unico|spei/],['confirmación team leader',/team leader|supervisor/]];
+let html='<b>Evaluación de la llamada:</b><br>'+puntos.map(p=>(p[1].test(txt)?'✓ ':'✗ Faltó: ')+p[0]).join('<br>');
+document.getElementById('eval').innerHTML=html}
+speechSynthesis.getVoices();
+</script></body></html>
