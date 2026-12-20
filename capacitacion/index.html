@@ -230,20 +230,5 @@ let la=document.getElementById('listaAudios');
 ejemplos.forEach(e=>{let p=document.createElement('p');let b=document.createElement('button');b.textContent='▶ '+e[0];
 b.onclick=()=>{document.getElementById('vozIA').value=document.getElementById('vozAudio').value;hablar(e[1])};
 p.appendChild(b);let sp=document.createElement('span');sp.className='small';sp.textContent=' '+e[1];p.appendChild(sp);la.appendChild(p)});
-
-speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>
-function ver(id){['secCuestionario','secLlamada','secAudios','secEscalas'].forEach(x=>document.getElementById(x).style.display=x===id?'':'none');window.scrollTo(0,0)}
-const ejemplos=[
-["Abordaje del gestor","Buenas tardes, ¿tengo el gusto de hablar con el señor Martínez? ¿Es usted? Le llamo del Área Legal de Banco Azteca, referente al adeudo que presenta con el banco. ¿Cuál fue el motivo del atraso?"],
-["Objeción: no tengo dinero","Mire, ahorita de plano no tengo dinero. Luego pago, en estos días le deposito algo, se lo prometo."],
-["Negociación por escalas","Entiendo. Su saldo total es de dieciocho mil cuatrocientos pesos. Si hoy liquida, le aplico el descuento máximo de morarios y queda en once mil novecientos, pago inmediato. ¿Lo cubre hoy o armamos plan semanal?"],
-["Objeción: ya pagué","¿Otra vez? Yo ya pagué la semana pasada en el Seven Eleven, como ochocientos pesos. No sé por qué me siguen llamando."],
-["Cierre amarrado","Entonces quedamos: hoy antes de las seis deposita por Paga Fácil con su Cliente Único y me manda el ticket. Paso su compromiso a confirmación con mi team leader. ¿Correcto?"],
-["Deudor Italika","La moto ya no la puedo pagar, me quedé sin trabajo. ¿Y si mejor la devuelvo? ¿Qué papeles tengo que llevar?"]];
-let la=document.getElementById('listaAudios');
-ejemplos.forEach(e=>{let p=document.createElement('p');let b=document.createElement('button');b.textContent='▶ '+e[0];
-b.onclick=()=>{document.getElementById('vozIA').value=document.getElementById('vozAudio').value;hablar(e[1])};
-p.appendChild(b);let sp=document.createElement('span');sp.className='small';sp.textContent=' '+e[1];p.appendChild(sp);la.appendChild(p)});
-
-speechSynthesis.getVoices();
+speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices();
 </script></body></html>
