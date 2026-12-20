@@ -101,7 +101,7 @@ function mejorVoz(){let vs=speechSynthesis.getVoices().filter(v=>v.lang.toLowerC
 let pref=['google español','sabina','dalia','paulina','monica','mónica','luciana','elena','microsoft'];
 for(let p of pref){let v=vs.find(v=>v.name.toLowerCase().includes(p));if(v)return v}return vs[0]}
 function hablar(t,alTerminar){if(!document.getElementById('voz').checked){if(alTerminar)alTerminar();return}
-hablarIA(t).then(ok=>{if(ok){if(alTerminar)alTerminar();return}hablarNavegador(t,alTerminar)});return}
+speechSynthesis.cancel();hablarIA(t).then(ok=>{if(ok){if(alTerminar)alTerminar();return}hablarNavegador(t,alTerminar)});return}
 function hablarNavegador(t,alTerminar){
 speechSynthesis.cancel();let frases=t.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[t];let i=0;
 function siguiente(){if(i>=frases.length){if(alTerminar)alTerminar();return}
@@ -197,7 +197,7 @@ async function hablarIA(t){
   audioActual.pause();audioActual.src=URL.createObjectURL(blob);
   let okPlay=await new Promise(res=>{audioActual.onended=()=>res(true);audioActual.onerror=()=>res(false);
    let p=audioActual.play();if(p)p.catch(()=>res(false))});
-  if(!okPlay){indicador('','');return false}}
+  if(!okPlay){indicador('','');return sono}}
  indicador('','');
  return sono}
 
